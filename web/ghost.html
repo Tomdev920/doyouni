@@ -1061,7 +1061,17 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>show(b.dataset.tab));
 
 /* ================= sheets ================= */
 function openOv(id){$(id).classList.add('on');}
-function closeOv(id){$(id).classList.remove('on');}
+let sheetDirty=false;
+function closeOv(id){
+  if(id==='ovAdd'&&sheetDirty){
+    if(!window.confirm('فيه بيانات لسه مكتوبة في الفورم. تقفله وتسيبها؟')) return;
+    sheetDirty=false;
+  }
+  $(id).classList.remove('on');
+}
+$('ovAdd').addEventListener('input',()=>{sheetDirty=true;});
+$('ovAdd').addEventListener('change',()=>{sheetDirty=true;});
+$('ovAdd').addEventListener('click',e=>{if(e.target.closest('.seg-b'))sheetDirty=true;});
 document.addEventListener('click',e=>{
   const c=e.target.closest('[data-close]');
   if(c)closeOv(c.dataset.close);
@@ -1137,7 +1147,7 @@ function openForm(d){
   $('fDue').onchange();
   syncSeg();syncCat();syncBefore();syncAuto();syncSlots();
   setMore(d?!!(d.dueDate||(d.notes||'').trim()||prioOf(d)>0):false);
-  formKind='debt';syncKind();
+  formKind='debt';syncKind();sheetDirty=false;
   openOv('ovAdd');
   $('ovAdd').querySelector('.sh-b').scrollTop=0;
 }
@@ -1158,7 +1168,7 @@ $('saveDebt').onclick=()=>{
   }else{
     state.debts.push(Object.assign({id:uid(),payments:[],increases:[]},data));
   }
-  save();renderAll();closeOv('ovAdd');
+  save();renderAll();sheetDirty=false;closeOv('ovAdd');
   toast(editingId?'تم تعديل الدين':'تم حفظ الدين');
   editingId=null;
 };
@@ -2038,43 +2048,14 @@ $('saveComm').onclick=()=>{
     c.dueDay=Math.min(28,Math.max(1,parseInt($('cDay').value||'5',10)));
     c.nextDue=nextDueFor(c.dueDay);
   }
-  COMS().push(c); save(); renderAll(); closeOv('ovAdd');
+  COMS().push(c); save(); renderAll(); sheetDirty=false; closeOv('ovAdd');
   toast('تم حفظ الالتزام');
 };
 
 /* ================= init ================= */
-const QP = new URLSearchParams(location.search);
-if (QP.get('demo') === '1' && !state.debts.length) {
-  const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  state = { debts: [
-    { id: 'd1', person: 'أحمد محمود', amount: 12000, cat: 'person', direction: 'onMe', createdAt: day(-20), dueDate: day(3), notes: '', remind: true, rem: { before: [1, 2, 5, 10], dueTimes: 3, overTimes: 1 }, priority: 0, phone: '01012345678', payments: [], increases: [] },
-    { id: 'd2', person: 'محل الموبايل', amount: 3500, cat: 'mobile', direction: 'onMe', createdAt: day(-40), dueDate: day(-12), notes: '', remind: true, rem: { before: [1, 2, 5, 10], dueTimes: 3, overTimes: 1 }, priority: 2, phone: '', payments: [{ id: 'p1', amount: 500, date: day(-5) }], increases: [] },
-    { id: 'd3', person: 'مصطفى', amount: 800, cat: 'person', direction: 'toMe', createdAt: day(-6), dueDate: null, notes: '', remind: false, rem: { before: [1, 2, 5, 10], dueTimes: 3, overTimes: 1 }, priority: 1, phone: '', payments: [], increases: [] }
-  ],
-  commitments: [
-    { id: 'k1', title: 'مدرس الرياضيات', amount: 600, kind: 'monthly', dueDay: 5, nextDue: day(15), active: true,
-      payments: [{ id: 'kp1', date: day(-35), amount: 600 }, { id: 'kp2', date: day(-5), amount: 600 }], catLabel: 'التزام', icon: 'teacher', createdAt: day(-70) },
-    { id: 'k2', title: 'لابتوب بالتقسيط', amount: 12000, kind: 'split', months: 12, dueDay: 20, nextDue: day(20), active: true,
-      payments: [{ id: 'ks1', date: day(-95), amount: 1000 }, { id: 'ks2', date: day(-65), amount: 1000 }, { id: 'ks3', date: day(-35), amount: 1000 }], catLabel: 'التزام', icon: 'device', createdAt: day(-100) }
-  ], meta: {}, settings: { vlateDays: 7 }, account: null };
-}
-if (QP.get('q')) { query = QP.get('q'); $('q').value = query; }
 renderAll();
 syncAuto();
-show(QP.get('tab') || 'home');
-if (QP.get('open') === 'comm') { openForm(null); formKind='comm'; syncKind(); }
-if (QP.get('open') === 'add') {
-  openForm(null);
-  if (QP.get('more') === '1') setMore(true);
-  if (QP.get('cat') === '1') { catOpen = true; syncCat(); }
-  if (QP.get('rem') === '1') { $('remBlock').classList.remove('hidden'); syncAuto(); }
-}
-if (QP.get('open') === 'rem') { renderReminders(); openOv('ovRem'); }
-if (QP.get('open') === 'set') { $('sVlate').value = vlateDays(); openOv('ovSet'); }
-if (QP.get('open') === 'acc') { openOv('ovAcc'); }
-if (QP.get('open') === 'pick') { openContacts(); if(QP.get('granted')==='1'){pkGranted=true;renderContacts(QP.get('q')||'');} }
-if (QP.get('scroll') === 'rem') { const rb=$('remBlock'); if(rb) rb.scrollIntoView({block:'center'}); }
-if (QP.get('open') === 'detail') { openDetail(QP.get('id') || (state.debts[0] && state.debts[0].id)); }
+show('home');
 </script>
 </body>
 </html>
