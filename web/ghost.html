@@ -1200,6 +1200,35 @@ $('saveDebt').onclick=()=>{
   editingId=null;
 };
 
+
+/* ---------- calendar export (the old app's exportIcs) ---------- */
+const ICS_SLOTS={1:[9],2:[9,18],3:[9,14,19],4:[8,12,16,20]};
+const ICS_OSLOTS={0:[],1:[10],2:[10,19],3:[9,14,20]};
+function icsDate(d,h){const p=n=>String(n).padStart(2,'0');return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'T'+p(h)+'0000';}
+function exportIcs(id){
+  const d=state.debts.find(x=>x.id===id); if(!d||!d.dueDate) return toast('مفيش موعد سداد محفوظ للدين ده');
+  const c=remCfg(d), due=parseD(d.dueDate), ev=[];
+  const title=(d.direction==='toMe'?'تحصيل من ':'سداد لـ ')+d.person;
+  const body='المتبقي '+fmt(remaining(d))+' ج.م';
+  const add=(dt,h,label,extra)=>{
+    const endH=Math.min(23,h+1);
+    ev.push(['BEGIN:VEVENT','UID:'+d.id+'-'+icsDate(dt,h)+'@doyouni','DTSTAMP:'+icsDate(new Date(),0)+'Z',
+      'DTSTART:'+icsDate(dt,h),'DTEND:'+icsDate(dt,endH),
+      'SUMMARY:'+label+' — '+title,'DESCRIPTION:'+body,extra||'',
+      'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+title,'TRIGGER:PT0S','END:VALARM','END:VEVENT'].filter(Boolean).join('\r\n'));
+  };
+  const today=parseD(todayStr());
+  c.before.forEach(n=>{const dt=new Date(due);dt.setDate(dt.getDate()-n);if(dt>=today)add(dt,9,'باقي '+dayWordAr(n),'');});
+  (ICS_SLOTS[c.dueTimes]||[9]).forEach(h=>add(due,h,'موعد السداد النهارده',''));
+  const after=new Date(due);after.setDate(after.getDate()+1);
+  (ICS_OSLOTS[c.overTimes]||[]).forEach(h=>add(after,h,'متأخر — لسه ما اتسددش','RRULE:FREQ=DAILY;COUNT=60'));
+  const txt=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Doyouni//AR','CALSCALE:GREGORIAN',...ev,'END:VCALENDAR'].join('\r\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([txt],{type:'text/calendar'}));
+  a.download='doyouni-'+(d.person||'debt').replace(/\s+/g,'_')+'.ics';
+  document.body.appendChild(a);a.click();a.remove();
+  toast('افتح الملف عشان يضاف للتقويم');
+}
 /* ================= detail ================= */
 let curDetail=null;
 let detMode = 'pay';
@@ -1272,6 +1301,7 @@ function openDetail(id){
     '<div style="margin-top:calc(8*var(--u))">'+(moves.length?rows:'<div class="det-line" style="justify-content:center;color:var(--muted)">مفيش حركات متسجلة لسه.</div>')+'</div>'+
     '<div class="det-acts" style="margin-top:calc(16*var(--u))">'+
       '<button class="btn-row soft" id="detEdit">'+ICO.edit+' تعديل</button>'+
+      (d.dueDate?'<button class="btn-row soft" id="detIcs">'+ICO.cal+' إضافة للتقويم</button>':'')+
       '<button class="btn-row soft" id="detDel" style="color:var(--coral-d)">'+ICO.trash+' حذف</button>'+
     '</div>';
 
@@ -1309,6 +1339,7 @@ function openDetail(id){
     save(); renderAll(); openDetail(cur.id); toast('اتسدد بالكامل');
   };
   if($('detContact'))$('detContact').onclick=()=>contactDebt(curDetail,'wa');
+  if($('detIcs'))$('detIcs').onclick=()=>exportIcs(curDetail);
   $('detEdit').onclick=()=>{closeOv('ovDetail');openForm(d);};
   $('detDel').onclick=()=>{
     if(!window.confirm('تحذف الدين ده خلاص؟ الحركة مش هترجع.')) return;
