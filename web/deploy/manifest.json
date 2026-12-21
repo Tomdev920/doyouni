@@ -1,0 +1,22 @@
+{
+  "_comment": "Route table for the live worker. Paths are relative to this file. Build the APK first (see ../../README.md) and drop it at apk/doyouni.apk; *.apk is gitignored on purpose.",
+  "routes": [
+    { "paths": ["/", "/index.html"], "file": "../index.html", "type": "text/html; charset=utf-8", "cache": "no-cache, must-revalidate" },
+
+    { "paths": ["/download", "/download/"], "file": "../download.html", "type": "text/html; charset=utf-8", "cache": "no-cache, must-revalidate" },
+
+    { "paths": ["/doyouni.apk", "/download/doyouni.apk"], "file": "apk/doyouni.apk", "type": "application/vnd.android.package-archive", "cache": "public, max-age=300", "download": "doyouni.apk" },
+
+    { "paths": ["/ghost-happy.mp4", "/download/ghost-happy.mp4"], "file": "../assets/ghost-happy.mp4", "type": "video/mp4", "cache": "public, max-age=86400" },
+    { "paths": ["/og.png", "/download/og.png"], "file": "../../icons/og.png", "type": "image/png", "cache": "public, max-age=86400" },
+    { "paths": ["/icon-512.png", "/download/icon-512.png"], "file": "../../icons/icon-512.png", "type": "image/png", "cache": "public, max-age=86400" },
+    { "paths": ["/icon-192.png", "/download/icon-192.png"], "file": "../../icons/icon-192.png", "type": "image/png", "cache": "public, max-age=86400" },
+    { "paths": ["/apple-touch-icon.png", "/download/apple-touch-icon.png"], "file": "../../icons/apple-touch-icon.png", "type": "image/png", "cache": "public, max-age=86400" },
+    { "paths": ["/favicon-32.png", "/download/favicon-32.png"], "file": "../../icons/favicon-32.png", "type": "image/png", "cache": "public, max-age=86400" },
+
+    { "path": "/media/ghost-neutral.mp4", "file": "../media/ghost-neutral.mp4", "type": "video/mp4", "cache": "public, max-age=31536000, immutable" },
+    { "path": "/media/ghost-happy.mp4", "file": "../media/ghost-happy.mp4", "type": "video/mp4", "cache": "public, max-age=31536000, immutable" },
+    { "path": "/media/flash-cross-bridge.mp4", "file": "../media/flash-cross-bridge.mp4", "type": "video/mp4", "cache": "public, max-age=31536000, immutable" },
+    { "path": "/media/flash-cross-bridge-reverse.mp4", "file": "../media/flash-cross-bridge-reverse.mp4", "type": "video/mp4", "cache": "public, max-age=31536000, immutable" }
+  ]
+}

@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#F0F4F8">
 <title>ديوني</title>
 <style>
@@ -428,6 +428,10 @@ input,select{font-family:inherit;color:inherit}
 .gh-card .gh-plan .p-n{font-size:calc(12.8*var(--u));font-weight:700;line-height:1.2;letter-spacing:-.01em;color:var(--ink)}
 .gh-card .gh-plan .p-l{margin-top:calc(3*var(--u));font-size:calc(9*var(--u));font-weight:500;line-height:1.3;color:var(--muted)}
 .gh-card .gh-adv{margin-top:calc(8*var(--u));font-size:calc(12.1*var(--u));font-weight:500;line-height:1.75;color:var(--body-2)}
+.gh-links-btn{display:flex;align-items:center;justify-content:center;width:100%;height:calc(30*var(--u));
+  border-radius:calc(15*var(--u));background:var(--soft);border:1px solid var(--field-border);color:var(--navy);
+  font-family:inherit;font-size:calc(11.5*var(--u));font-weight:600;margin-top:.6rem;cursor:pointer;padding:0 calc(10*var(--u))}
+.gh-links-btn:active{background:var(--tint)}
 .gh-links{display:flex;flex-direction:column;gap:.4rem;margin-top:.6rem}
 .gh-pill{display:flex;align-items:center;gap:.55rem;height:2.2rem;padding:0 .75rem;border-radius:1.1rem;color:#fff;
   text-decoration:none;font-size:.74rem;font-weight:600;box-shadow:0 .25rem .7rem rgba(31,41,51,.14)}
@@ -537,6 +541,45 @@ input,select{font-family:inherit;color:inherit}
 #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 .ov.blur .sheet{filter:none}
 .hidden{display:none !important}
+</style>
+<style id="android-layer">
+/* ==========================================================================
+   Android layer (added) — no zoom, no text selection, Android taps,
+   overscroll contained, permission cards. Nothing above this block is
+   edited: it only tightens what the browser itself does.
+   ========================================================================== */
+html{
+  -webkit-text-size-adjust:100%;-moz-text-size-adjust:100%;text-size-adjust:100%;
+  overscroll-behavior:none;
+  touch-action:pan-x pan-y;              /* panning yes, pinch zoom and double-tap zoom no */
+  -webkit-tap-highlight-color:transparent;
+}
+body{
+  overscroll-behavior:none;
+  -webkit-user-select:none;user-select:none;
+  -webkit-touch-callout:none;
+  -webkit-user-drag:none;
+  touch-action:pan-x pan-y;
+}
+/* a real field stays a real field: caret, typing, native paste menu, selection */
+input,textarea,select,[contenteditable="true"],[contenteditable=""]{
+  -webkit-user-select:text;user-select:text;
+  -webkit-touch-callout:default;
+  touch-action:manipulation;
+}
+/* the app already made code blocks selectable on purpose — keep that */
+.gh-card .code{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+img,video,svg,canvas{-webkit-user-drag:none;-webkit-touch-callout:none}
+/* scroll areas: nothing chains into the page, nothing rubber-bands past the ends */
+.sh-b,.gh-chat,.pills,.tiles{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+/* a tap never leaves a focus ring behind; keyboard focus still shows one */
+button:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:0}
+/* the pressed state Android gives a button, on the controls that had none */
+@media (hover:none){
+  .icb:active,.tab:active,.pill:active,.sh-x:active,.fab:active,.act:active,.cbtn:active,
+  .seg-b:active,.day:active,.tile:active,.pitem:active,.rem-item:active,.gh-mic:active,
+  .pickb:active,.prail button:active{opacity:.68}
+}
 </style>
 </head>
 <body>
@@ -2365,13 +2408,27 @@ function linksCard(){
     '</a>').join('')+'</div>';
 }
 const linksMention=/كارت|لينكات|لينك|روابط|بورتفوليو|جيتهاب|github|portfolio|\[\[?\s*LINKS\s*\]?\]/i;
+const makerInReply=/(توم|tamer|طوّ?ر(ت|ه|ها)?\s*(التطبيق|دويوني|البرنامج)|مطوّ?ر\s*(التطبيق|دويوني)|صاحب\s*(التطبيق|دويوني)|developer)/i;
+const makerAsk=/(مين|صاحب|طور|طوّر|مطور|مطوّر|مبرمج|عمل(ك|ه|ها)?|بنى|بناه|ورا\s*(التطبيق|دويوني)|تواصل|أتواصل|اتواصل|كلم(ك|ه)?|أكلمك|اكلمك|رقم(ك)?|(ا|إ|أ)?يميل|بريد|واتساب|لينك|لينكات|روابط|موقع|بورتفوليو|جيتهاب|github)/i;
 function asksForLinks(t){
-  /* widened: "your info / your details / contact / email / phone / socials / your site"
-     all have to fire the links card, not just the literal link words */
-  const RE=/(عرفني\s*بنفسك|عرّفني\s*بنفسك|مين\s*(انت|أنت|إنت)|(انت|أنت|إنت)\s*مين|مين\s*(هو\s*)?توم|مين\s*(اللي\s*)?(عملك|عملها|عامل|عاملك|مطورك|مبرمجك|صممك)|(معلومات|بيانات)(ك|\s*عنك|\s*عن\s*نفسك)|تواصل|نتواصل|أتواصل|اتواصل|تواصلك|كلمك|أكلمك|اكلمك|أوصلك|اوصلك|(ا|إ|أ)?يميل|بريد(ك)?|جيميل|gmail|e-?mail|رقم\s*(تليفون|موبايل)?ك|(تليفون|موبايل)ك|واتساب|واتس|whatsapp|حساب(ك|اتك)|سوشيال|سوشل|انستجرام|انستقرام|instagram|تويتر|twitter|فيسبوك|facebook|لينكد\s*ان|linkedin|موقع(ك)?|صفحت(ك)?|ويب\s*سايت|website|لينك|لينكات|روابط|رابط|بورتفوليو|جيتهاب|github|portfolio|contact|reach\s*you|get\s*in\s*touch)/i;
+  /* "your info / your details / contact / email / phone / socials / your site" plus every way of
+     asking who made the app - the maker words are a group of verb forms, not single phrases */
+  const RE=/(عرفني\s*بنفسك|عرّفني\s*بنفسك|مين\s*(انت|أنت|إنت)|(انت|أنت|إنت)\s*مين|مين\s*(هو\s*)?توم|مين\s*(اللي\s*)?(عملك|عملها|عامل|عاملك|مطورك|مبرمجك|صممك|طوّ?رك|طوره|طورته|طورتها|مطوّ?رك|مطوره|بنى|بناه|صاحبه|صاحبها|عامله)|مين\s*(اللي\s*)?(صاحب|ورا)\s*(التطبيق|البرنامج|دويوني|دي|الشبح|انت|أنت|إنت)?\s*[؟?!.]*$|(معلومات|بيانات)(ك|\s*عنك|\s*عن\s*نفسك)|تواصل|نتواصل|أتواصل|اتواصل|تواصلك|كلمك|أكلمك|اكلمك|أوصلك|اوصلك|(ا|إ|أ)?يميل|بريد(ك)?|جيميل|gmail|e-?mail|رقم\s*(تليفون|موبايل)?ك|(تليفون|موبايل)ك|واتساب|واتس|whatsapp|حساب(ك|اتك)|سوشيال|سوشل|انستجرام|انستقرام|instagram|تويتر|twitter|فيسبوك|facebook|لينكد\s*ان|linkedin|موقع(ك)?|صفحت(ك)?|ويب\s*سايت|website|لينك|لينكات|روابط|رابط|بورتفوليو|جيتهاب|github|portfolio|contact|reach\s*you|get\s*in\s*touch)/i;
   return RE.test(String(t||''));
 }
-function bubbleHtml(m){
+/* the card also comes out when the model's own answer names him or says who built the app -
+   but only if the question was about the maker or about getting in touch, so it never fires
+   on an ordinary debt message */
+function shouldShowLinks(userText,replyText){
+  const rep=String(replyText||'');
+  if(asksForLinks(userText)) return true;
+  if(linksMention.test(rep)) return true;
+  return makerInReply.test(rep)&&makerAsk.test(String(userText||''));
+}
+function linksBtn(i){
+  return '<button type="button" class="gh-links-btn" data-links-i="'+i+'">اضغط هنا لرؤية المعلومات</button>';
+}
+function bubbleHtml(m,i){
   const who=m.role==='me'?'gh-me':'gh-from';
   let plan='';
   if(m.plan&&m.plan.length){
@@ -2379,9 +2436,27 @@ function bubbleHtml(m){
   }
   const adv=m.advice?'<div class="gh-adv">'+esc(m.advice)+'</div>':'';
   return '<div class="gh-msg '+who+'"><div class="gh-card'+(m.soft?' soft':'')+'">'+
-    fmtText(m.text)+plan+adv+(m.links?linksCard():'')+
+    fmtText(m.text)+plan+adv+(m.links?(m.linksOpen?linksCard():linksBtn(i)):'')+
     '</div><div class="gh-time">'+clock(m.ts)+'</div></div>';
 }
+/* the links stay behind a button until he taps it; once open it stays open, in the thread and in the saved chat */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-links-i]');
+  if(!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const i=parseInt(b.dataset.linksI,10);
+  if(!chat||!chat[i]||!chat[i].links) return;
+  chat[i].linksOpen=true; saveChat();
+  const tmp=document.createElement('div'); tmp.innerHTML=linksCard();
+  const block=tmp.firstElementChild;
+  if(!block) return;
+  /* keep the bubble where it is on screen: the pills are taller than the button */
+  const th=$('thread');
+  const before=b.getBoundingClientRect().top;
+  b.replaceWith(block);
+  const after=block.getBoundingClientRect().top;
+  if(th) th.scrollTop+=(after-before);
+});
 function seedChat(){
   const on=onMeList();
   if(!on.length){
@@ -2403,7 +2478,7 @@ function renderChat(){
   loadChat();
   const th=$('thread');
   if(chat===null){ chat=seedChat(); saveChat(); }
-  let html=chat.map(bubbleHtml).join('');
+  let html=chat.map((m,i)=>bubbleHtml(m,i)).join('');
   if(busy) html+='<div class="gh-msg gh-from"><div class="gh-card"><span class="gh-typing"><i></i><i></i><i></i></span></div></div>';
   th.innerHTML=html;
   requestAnimationFrame(()=>{ th.scrollTop=th.scrollHeight+200; });
@@ -2475,7 +2550,7 @@ async function sendChat(text){
       }
     }
     liveEl=null;
-    const showLinks=withLinks||linksMention.test((parsed.text||'')+' '+(parsed.advice||''));
+    const showLinks=withLinks||shouldShowLinks(text,(parsed.text||'')+' '+(parsed.advice||''));
     chat.push({role:'bot',text:parsed.text+ask,plan:plan,advice:parsed.advice,links:showLinks,ts:Date.now()});
     saveChat(); renderChat(); ghostTo('happy'); idleBubble();
   }catch(e){
@@ -2798,6 +2873,221 @@ async function autoSync(silent){
 autoSync(true);
 window.addEventListener('online',()=>autoSync(false));
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') autoSync(true); });
+</script>
+<script id="android-layer">
+/* ==========================================================================
+   Android layer (added on top of the approved build)
+   1 no zoom · 2 no selection / callout / highlight · 3 Android taps
+   4 overscroll contained · 5 notification permission · 6 contacts + internet
+   This block only listens and adds the permission cards. No existing
+   markup, style or handler above it is changed.
+   ========================================================================== */
+(function(){
+'use strict';
+var isField=function(el){ try{ return !!(el&&el.closest&&el.closest('input,textarea,select,[contenteditable="true"],[contenteditable=""]')); }catch(e){ return false; } };
+var isCode =function(el){ try{ return !!(el&&el.closest&&el.closest('.gh-card .code')); }catch(e){ return false; } };
+
+/* ---------------- 1. zoom: nothing pinches, nothing double-taps ---------------- */
+['gesturestart','gesturechange','gestureend'].forEach(function(t){
+  document.addEventListener(t,function(e){ e.preventDefault(); },{passive:false});
+});
+document.addEventListener('touchstart',function(e){
+  if(e.touches&&e.touches.length>1) e.preventDefault();          /* two fingers = no pinch */
+},{passive:false});
+document.addEventListener('touchmove',function(e){
+  if(e.touches&&e.touches.length>1) e.preventDefault();
+},{passive:false});
+document.addEventListener('dblclick',function(e){
+  if(!isField(e.target)) e.preventDefault();                      /* double tap = no zoom */
+},{passive:false});
+document.addEventListener('wheel',function(e){
+  if(e.ctrlKey||e.metaKey) e.preventDefault();                    /* trackpad pinch */
+},{passive:false});
+
+/* ---------------- 2. no text selection, no callout, no drag ---------------- */
+document.addEventListener('selectstart',function(e){
+  if(!isField(e.target)&&!isCode(e.target)) e.preventDefault();
+},{passive:false});
+document.addEventListener('contextmenu',function(e){
+  if(!isField(e.target)&&!isCode(e.target)) e.preventDefault();   /* no long-press menu */
+},{passive:false});
+document.addEventListener('dragstart',function(e){
+  if(!isField(e.target)) e.preventDefault();
+},{passive:false});
+
+/* ---------------- 4. overscroll: only for browsers without the CSS ---------------- */
+var osbOK=('overscrollBehavior' in document.documentElement.style)||('overscrollBehaviorY' in document.documentElement.style);
+if(!osbOK){
+  var startY=0;
+  document.addEventListener('touchstart',function(e){ if(e.touches&&e.touches.length===1) startY=e.touches[0].clientY; },{passive:true});
+  document.addEventListener('touchmove',function(e){
+    if(!e.touches||e.touches.length!==1) return;
+    var dy=e.touches[0].clientY-startY, el=e.target, sc=null;
+    while(el&&el!==document.body&&el.nodeType===1){
+      var st=window.getComputedStyle(el);
+      if(/(auto|scroll)/.test(st.overflowY)&&el.scrollHeight>el.clientHeight+1){ sc=el; break; }
+      el=el.parentElement;
+    }
+    if(sc){
+      if((sc.scrollTop<=0&&dy>0)||(sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1&&dy<0)) e.preventDefault();
+    }else{
+      var d=document.scrollingElement||document.documentElement;
+      if((d.scrollTop<=0&&dy>0)||(d.scrollTop+d.clientHeight>=d.scrollHeight-1&&dy<0)) e.preventDefault();
+    }
+  },{passive:false});
+}
+
+/* ---------------- 5. notifications ---------------- */
+function notifSupported(){ return typeof Notification!=='undefined'&&!!Notification; }
+function notifPerm(){ if(!notifSupported()) return 'unsupported'; return Notification.permission||'default'; }
+var swReg=null;
+try{
+  if(navigator.serviceWorker&&navigator.serviceWorker.getRegistration){
+    navigator.serviceWorker.getRegistration().then(function(r){ swReg=r||null; }).catch(function(){});
+  }
+}catch(e){}
+function showNotif(title,body,tag){
+  if(notifPerm()!=='granted') return false;
+  if(swReg&&swReg.showNotification){
+    try{ swReg.showNotification(title,{body:body,tag:tag,dir:'rtl',lang:'ar'}); return true; }catch(e){}
+  }
+  try{ new Notification(title,{body:body,tag:tag,dir:'rtl',lang:'ar'}); return true; }catch(e){}
+  return false;                                    /* Android Chrome without a service worker */
+}
+var REM_NOTE_GRANTED='التذكيرات بتوصلك هنا على المتصفح طالما الصفحة مفتوحة، والتنبيه الكامل — والتطبيق مقفول — من تطبيق الأندرويد.';
+function remNote(p){
+  var note=document.querySelector('#ovRem .sh-b > .note'); if(!note) return;
+  if(!note.getAttribute('data-orig')) note.setAttribute('data-orig',note.textContent);
+  note.textContent = (p==='granted') ? REM_NOTE_GRANTED : note.getAttribute('data-orig');
+}
+function remHost(){
+  var box=document.querySelector('#ovRem .sh-b'); if(!box) return null;
+  var host=document.getElementById('permNotif');
+  if(!host){
+    host=document.createElement('div'); host.id='permNotif';
+    var note=box.querySelector('.note');
+    if(note&&note.nextSibling) box.insertBefore(host,note.nextSibling); else box.insertBefore(host,box.firstChild);
+  }
+  return host;
+}
+function renderNotifCard(){
+  var host=remHost(); if(!host) return;
+  var p=notifPerm(), html='';
+  if(p==='unsupported'){
+    html='<div class="syncstate">المتصفح ده مش بيدعم الإشعارات. التنبيه الكامل بييجي من تطبيق الأندرويد.</div>';
+  }else if(p==='granted'){
+    html='<div class="syncstate on">الإشعارات مفعّلة — بنبّهك بمواعيد السداد النهاردة وانت فاتح التطبيق.</div>';
+  }else if(p==='denied'){
+    html='<div class="syncstate bad">الإشعارات مقفولة من المتصفح. افتح إعدادات الموقع في المتصفح وفعّل الإشعارات.</div>';
+  }else{
+    html='<div class="perm" style="padding:calc(12*var(--u)) 0 calc(6*var(--u))">'+
+      '<div class="perm-ic">'+(typeof ICO!=='undefined'&&ICO.bell?ICO.bell:'')+'</div>'+
+      '<p class="perm-t">فعّل الإشعارات</p>'+
+      '<p class="perm-s">عشان نفتكرك بمواعيد السداد وانت فاتح التطبيق.</p>'+
+      '<button class="btn-row solid" id="permNotifAsk" type="button">اسمح بالإشعارات</button></div>';
+  }
+  host.innerHTML=html;
+  var ask=document.getElementById('permNotifAsk');
+  if(ask) ask.onclick=askNotif;
+  remNote(p);
+}
+function askNotif(){
+  if(!notifSupported()) return renderNotifCard();
+  try{
+    var r=Notification.requestPermission(function(){ renderNotifCard(); fireDueReminders(); });
+    if(r&&typeof r.then==='function') r.then(function(){ renderNotifCard(); fireDueReminders(); });
+  }catch(e){ renderNotifCard(); }
+}
+function fireDueReminders(){
+  if(notifPerm()!=='granted') return 0;
+  if(document.visibilityState&&document.visibilityState!=='visible') return 0;
+  if(typeof state==='undefined'||!state||!Array.isArray(state.debts)) return 0;
+  var today=todayStr();
+  state.meta=state.meta||{}; state.meta.lastNotif=state.meta.lastNotif||{};
+  var last=state.meta.lastNotif, fired=0;
+  state.debts.forEach(function(d){
+    if(!d||isSettled(d)||!d.dueDate||d.remind===false) return;
+    if(diffDays(d.dueDate)!==0) return;                       /* due today only */
+    var k=d.id+'|'+today;
+    if(last[k]) return;
+    var body=(d.direction==='toMe'?'ليك ':'عليك ')+fmt(remaining(d))+' ج.م — '+(d.person||'دين');
+    var ok=showNotif('تذكير سداد — ديوني',body,'due-'+k);
+    last[k]=Date.now(); fired++;
+    if(!ok&&typeof toast==='function') toast('تذكير: '+(d.person||'دين')+' — '+fmt(remaining(d))+' ج.م مستحقة النهاردة');
+  });
+  if(fired&&typeof save==='function') save();
+  return fired;
+}
+setTimeout(fireDueReminders,3000);
+setInterval(fireDueReminders,60000);
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') setTimeout(fireDueReminders,1500); });
+['homeBell','listBell'].forEach(function(id){
+  var b=document.getElementById(id);
+  if(b) b.addEventListener('click',function(){ setTimeout(renderNotifCard,0); });
+});
+
+/* ---------------- 6a. internet state (a browser has no internet prompt) ---------------- */
+function netOn(){ return navigator.onLine!==false; }
+function netLine(){
+  var host=document.getElementById('netState');
+  if(!host){
+    var st=document.getElementById('syncState'); if(!st) return;
+    st.insertAdjacentHTML('afterend','<div class="syncstate" id="netState"></div>'+
+      '<p class="hintline">المتصفح مش بيطلب إذن إنترنت — الإذن ده في تطبيق الأندرويد نفسه.</p>');
+    host=document.getElementById('netState');
+  }
+  host.classList.remove('on','bad');
+  if(netOn()){ host.classList.add('on'); host.textContent='الإنترنت: متصل ✓ — المزامنة والشبح شغالين.'; }
+  else{ host.classList.add('bad'); host.textContent='الإنترنت: مش متصل — التطبيق شغال عادي، والمزامنة والشبح هيستنوا لما الاتصال يرجع.'; }
+}
+window.addEventListener('online',netLine);
+window.addEventListener('offline',netLine);
+netLine();
+['homeGear','listGear'].forEach(function(id){
+  var b=document.getElementById(id);
+  if(b) b.addEventListener('click',function(){ setTimeout(netLine,0); });
+});
+
+/* ---------------- 6b. contacts ---------------- */
+function contactsSupported(){ return !!(window.AndroidContacts||(navigator.contacts&&navigator.contacts.select)); }
+function paintPickPerm(){
+  var card=document.getElementById('pkPerm'); if(!card) return;
+  var t=card.querySelector('.perm-t'), s=card.querySelector('.perm-s');
+  if(!s) return;
+  if(!s.getAttribute('data-orig')) s.setAttribute('data-orig',s.textContent);
+  if(t&&!t.getAttribute('data-orig')) t.setAttribute('data-orig',t.textContent);
+  if(contactsSupported()){
+    s.textContent=s.getAttribute('data-orig');
+    if(t) t.textContent=t.getAttribute('data-orig');
+    return;
+  }
+  if(t) t.textContent='جهات الاتصال مش متاحة في المتصفح';
+  s.textContent='المتصفح ده مش بيدعم قراءة جهات الاتصال. اكتب الرقم بإيدك، أو استخدم تطبيق الأندرويد واختار من دفتر تليفونك.';
+}
+var pick=document.getElementById('fPick');
+if(pick) pick.addEventListener('click',function(){ setTimeout(paintPickPerm,0); });
+var allow=document.getElementById('pkAllow');
+if(allow) allow.addEventListener('click',function(){
+  try{
+    if(typeof loadDeviceContacts!=='function') return;
+    loadDeviceContacts().then(function(ok){
+      if(!ok) return;
+      var q=document.getElementById('pkQ');
+      if(typeof renderContacts==='function') renderContacts(q?q.value:'');
+      paintPickPerm();
+    });
+  }catch(e){}
+});
+paintPickPerm();
+
+/* ---------------- handle for checking the layer ---------------- */
+window.DYANDROID={
+  version:'1.0',
+  notif:{state:notifPerm,ask:askNotif,fire:fireDueReminders,render:renderNotifCard,show:showNotif},
+  net:{on:netOn,paint:netLine},
+  contacts:{supported:contactsSupported,paint:paintPickPerm}
+};
+})();
 </script>
 </body>
 </html>

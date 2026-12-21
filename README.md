@@ -25,8 +25,14 @@
 
 ## الروابط
 
-- نسخة الويب: https://tamer-doyouni.tom-salawat.workers.dev
-- صفحة تحميل الـ APK: https://tamer-doyouni-get.tom-salawat.workers.dev
+- التطبيق (الويب): https://doyouni-ghost.tom-salawat.workers.dev/
+- صفحة التحميل: https://doyouni-ghost.tom-salawat.workers.dev/download
+
+## مفتاح التوقيع
+
+مفتاح التوقيع (`keystore`) **مش في الريبو، ومينفعش يتحط فيه أبداً**. هو اللي بيخلي أي نسخة جديدة تتنزل فوق اللي قبلها، وأي حد معاه يقدر ينشر تطبيق باسم صاحب المشروع.
+
+البناء بياخده من متغيرات البيئة: `KEYSTORE` و`KS_PASS_FILE` و`KEY_ALIAS`، زي ما هو مكتوب في `build.sh`. اتنسخه في مكان آمن بره الريبو (نسختين على الأقل، واحدة منهم أوفلاين)، ومايتحطش في أي خدمة مشاركة.
 
 ## البناء
 
@@ -41,10 +47,15 @@ VERSION_CODE=7 VERSION_NAME=2.4 ./build.sh
 ## هيكل المشروع
 
 ```
-app/src/main/java/app/doyouni/   MainActivity, Ui, Domain, Reminders
+app/src/main/java/app/doyouni/   MainActivity, Ui, Domain, Reminders, Chat
 app/src/main/res/                الأيقونات والألوان والستايلات
+app/src/main/assets/             الخطوط (Alexandria, Cairo) وفيديوهات الشبح
 tools/                           سكريبتات توليد الأيقونات وتحديث الويب
-web/index.html                   نسخة الويب الحية
+web/index.html                   التطبيق على الويب (الملف اللي شغال لايف)
+web/download.html                صفحة التحميل (الـQR والأيقونات وزرار التحميل)
+web/media/                       فيديوهات الشبح اللي بيستخدمها الويب
+web/deploy/                      جدول المسارات وسكريبت النشر على Cloudflare
+icons/                           أيقونة التطبيق بكل مقاساتها + كارت الشير
 build.sh                         بناء وتوقيع الـ APK
 ```
 
@@ -75,8 +86,14 @@ Two builds of the same app:
 
 ## Links
 
-- Web app: https://tamer-doyouni.tom-salawat.workers.dev
-- APK download page: https://tamer-doyouni-get.tom-salawat.workers.dev
+- Web app: https://doyouni-ghost.tom-salawat.workers.dev/
+- Download page: https://doyouni-ghost.tom-salawat.workers.dev/download
+
+## The signing keystore
+
+The signing keystore is **not in this repo and must never be**. It is what makes each new build install over the previous one, and anyone holding it can publish an app under the owner's name.
+
+The build reads it from environment variables — `KEYSTORE`, `KS_PASS_FILE`, `KEY_ALIAS` — exactly as `build.sh` shows. Keep a copy somewhere safe outside the repo, at least two of them, one offline. Never put it in a shared service.
 
 ## Build
 
@@ -86,6 +103,21 @@ The Android APK is built directly with `build.sh` (aapt2 + kotlinc + d8 + apksig
 ANDROID_SDK=~/sdk/android KOTLIN_HOME=~/sdk/kotlinc \
 KEYSTORE=~/my.keystore KS_PASS_FILE=~/ks-pass.txt \
 VERSION_CODE=7 VERSION_NAME=2.4 ./build.sh
+```
+
+## Project layout
+
+```
+app/src/main/java/app/doyouni/   MainActivity, Ui, Domain, Reminders, Chat
+app/src/main/res/                icons, colours, styles
+app/src/main/assets/             fonts (Alexandria, Cairo) and the ghost clips
+tools/                           icon generation and web patching scripts
+web/index.html                   the web app (the file that is live)
+web/download.html                the download page (QR, icons, download button)
+web/media/                       ghost clips used by the web build
+web/deploy/                      route table and Cloudflare deploy script
+icons/                           the app icon at every size, plus the share card
+build.sh                         build and sign the APK
 ```
 
 ## License
