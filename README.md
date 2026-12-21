@@ -1,125 +1,135 @@
 # ديوني (Doyouni)
 
-تطبيق مصري بسيط لتسجيل الديون: مين ليه فلوس عندك ومين عليه، مع تذكيرات بمواعيد السداد، وسجل لكل عملية سداد.
+تطبيق أندرويد أصلي ونسخة ويب لتسجيل الديون: مين ليه فلوس عندك ومين عليه، مع تذكيرات بمواعيد السداد، وسجل لكل دفعة، وشبح بيحسبلك خطة سداد بأرقامك.
 
-المشروع فيه نسختين من نفس التطبيق:
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Platform](https://img.shields.io/badge/platform-Android%208%2B%20%7C%20Web-lightgrey)
+![Language](https://img.shields.io/badge/language-Kotlin%20%7C%20HTML-7f52ff)
 
-- **تطبيق أندرويد أصلي** مكتوب بـ Kotlin خالص من غير WebView ومن غير AndroidX، وبيشتغل من غير إذن إنترنت خالص. كل البيانات على الجهاز.
-- **نسخة ويب** ملف HTML واحد شغالة من المتصفح.
+<p align="center">
+  <img src="screenshots/app-home.png" width="300" alt="الرئيسية">
+  <img src="screenshots/app-chat.png" width="300" alt="شاشة الشبح">
+</p>
+
+## التحميل
+
+- صفحة التحميل: **https://doyouni-ghost.tom-salawat.workers.dev/download**
+- آخر إصدار (APK مباشر): **https://github.com/Tomdev920/doyouni/releases/latest**
+- التطبيق على الويب: **https://doyouni-ghost.tom-salawat.workers.dev/**
+
+الـAPK بيتنزّل ويتثبّت يدوي (مش من Google Play)، فالأندرويد هيطلب منك تسمح بالتثبيت من مصدر غير معروف مرة واحدة.
 
 ## المميزات
 
-- إضافة وتعديل وحذف الديون: المبلغ، الاتجاه (فلوس عليّ / فلوس ليّ)، رقم تليفون، ملاحظات، أولوية.
-- قسم خاص لديون المحل بأيقونة وألوان مختلفة عن الديون الشخصية.
-- تذكيرات مرنة لكل دين: قبل الميعاد بعدد أيام، يوم السداد، وتنبيه يومي بعد التأخير.
-- أزرار اتصال وواتساب لكل دين ليه رقم.
-- استيراد رقم التليفون من جهات الاتصال.
-- نسخ احتياطي واسترجاع بصيغة JSON من خلال مدير الملفات.
-- عربي بالكامل وRTL، بخط Cairo، ومن غير إيموجي (كل الأيقونات Vector).
+- سجّل دين في ثانية: المبلغ، الناحية (عليّ / ليّ)، اسم الشخص، التاريخ، وموعد السداد.
+- تصنيفات وأولوية، وقسم منفصل لديون المحل.
+- تذكيرات لكل دين: قبل الميعاد، يوم السداد، وبعد التأخير.
+- الشبح: بترد على أسئلتك عن فلوسك بالكلام العادي، وبتحسبلك خطة سداد بالأرقام.
+- إدخال بالصوت في الشات.
+- فاتورة لكل شخص: صورة الفاتورة جاهزة تبعتها على واتساب أو أي تطبيق تاني فيها كل تفاصيله والمتبقي.
+- نسخة احتياطية واسترجاع بملف JSON.
+- مزامنة اختيارية بحساب (إيميل وباسورد) بين الموبايل والويب.
+- عربي بالكامل، RTL، وبدون إعلانات.
 
-## صور
+## أوفلاين
 
-| الرئيسية | قائمة الديون | السداد | الإعدادات |
-|---|---|---|---|
-| ![الرئيسية](screenshots/shot-home.png) | ![القائمة](screenshots/shot-list.png) | ![السداد](screenshots/shot-pay.png) | ![الإعدادات](screenshots/shot-settings.png) |
+كل حاجة أساسية بتشتغل بدون نت: تسجيل الديون، السداد، التذكيرات، الفاتورة، والنسخ الاحتياطي. البيانات بتتخزن على الجهاز.
 
-## الروابط
-
-- التطبيق (الويب): https://doyouni-ghost.tom-salawat.workers.dev/
-- صفحة التحميل: https://doyouni-ghost.tom-salawat.workers.dev/download
-
-## مفتاح التوقيع
-
-مفتاح التوقيع (`keystore`) **مش في الريبو، ومينفعش يتحط فيه أبداً**. هو اللي بيخلي أي نسخة جديدة تتنزل فوق اللي قبلها، وأي حد معاه يقدر ينشر تطبيق باسم صاحب المشروع.
-
-البناء بياخده من متغيرات البيئة: `KEYSTORE` و`KS_PASS_FILE` و`KEY_ALIAS`، زي ما هو مكتوب في `build.sh`. اتنسخه في مكان آمن بره الريبو (نسختين على الأقل، واحدة منهم أوفلاين)، ومايتحطش في أي خدمة مشاركة.
+اللي محتاج نت بس: كلام الشبح مع الموديل، والمزامنة لو ربطت حساب. لو النت قطع، الباقي بيفضل شغال عادي.
 
 ## البناء
 
-الأندرويد بيتبني بسكريبت `build.sh` مباشرة (aapt2 + kotlinc + d8 + apksigner) من غير Gradle. كل التفاصيل — الإصدارات المطلوبة، والمتغيرات، ومفتاح التوقيع، والبوابات اللي بتمنع بناءً فاضي — في [`BUILDING.md`](BUILDING.md):
+مفيش Gradle هنا: `aapt2` + `kotlinc` + `d8` + `apksigner` على طول.
 
 ```bash
 ANDROID_SDK=~/sdk/android KOTLIN_HOME=~/sdk/kotlinc \
-KEYSTORE=~/my.keystore KS_PASS_FILE=~/ks-pass.txt \
-VERSION_CODE=7 VERSION_NAME=2.4 ./build.sh
+KEYSTORE=~/keys/doyouni.jks KS_PASS_FILE=~/keys/ks-pass.txt \
+VERSION_CODE=88 VERSION_NAME=8.8 ./build.sh
 ```
+
+الإصدارات المطلوبة بالظبط، والمتغيرات، وبوابات البناء اللي بتمنع APK فاضي، ومفتاح التوقيع — كله في [`BUILDING.md`](BUILDING.md).
 
 ## هيكل المشروع
 
 ```
-app/src/main/java/app/doyouni/   MainActivity, Ui, Domain, Reminders, Chat
+app/src/main/java/app/doyouni/   MainActivity, Ui, Domain, Reminders, Chat, Invoice, Sync
 app/src/main/res/                الأيقونات والألوان والستايلات
-app/src/main/assets/             الخطوط (Alexandria, Cairo) وفيديوهات الشبح
-tools/                           سكريبتات توليد الأيقونات وتحديث الويب
+app/src/main/assets/             الخطوط وفيديوهات الشبح
 web/index.html                   التطبيق على الويب (الملف اللي شغال لايف)
-web/download.html                صفحة التحميل (الـQR والأيقونات وزرار التحميل)
-web/media/                       فيديوهات الشبح اللي بيستخدمها الويب
-web/deploy/                      جدول المسارات وسكريبت النشر على Cloudflare
-icons/                           أيقونة التطبيق بكل مقاساتها + كارت الشير
-build.sh                         بناء وتوقيع الـ APK
+web/download.html                صفحة التحميل
+web/deploy/                      جدول المسارات وسكريبت النشر
+icons/                           أيقونة التطبيق بكل مقاساتها
+docs/                            التصميم والتوكنات ومراجع الفاتورة
+build.sh / pack.sh               بناء وتوقيع الـAPK
 ```
 
 ## الرخصة
 
-MIT — تامر محمد (Tamer Mohamed)
+[MIT](LICENSE) — تامر محمد (Tamer Mohamed)
 
 ---
 
 # Doyouni (English)
 
-A simple Egyptian Arabic debt tracker: who owes you money and who you owe, with due-date reminders and a full payment history.
+A native Android app and a web build for tracking debts: who owes you money and who you owe, with due-date reminders, a full payment history, and a ghost that works out a repayment plan from your own numbers.
 
-Two builds of the same app:
+<p align="center">
+  <img src="screenshots/app-home.png" width="300" alt="Home">
+  <img src="screenshots/app-chat.png" width="300" alt="Chat">
+</p>
 
-- **Native Android app** written in pure Kotlin with no WebView, no AndroidX, and no internet permission. All data stays on the device.
-- **Web app**: a single HTML file that runs in the browser.
+## Download
 
-## Features
+- Download page: **https://doyouni-ghost.tom-salawat.workers.dev/download**
+- Latest release (direct APK): **https://github.com/Tomdev920/doyouni/releases/latest**
+- Web app: **https://doyouni-ghost.tom-salawat.workers.dev/**
 
-- Add/edit/delete debts: amount, direction (owed to me / I owe), phone number, notes, priority.
-- A dedicated shop-debts section with its own icon and colors.
-- Flexible per-debt reminders: days before, on the due date, and daily after overdue.
-- Call and WhatsApp buttons for any debt that has a phone number.
-- Import a phone number from your contacts.
-- JSON backup and restore through the system file picker.
-- Fully Arabic and RTL, Cairo font, no emojis (all icons are vector drawables).
+The APK is installed manually (it is not on Google Play), so Android asks once for permission to install from an unknown source.
 
-## Links
+## What it does
 
-- Web app: https://doyouni-ghost.tom-salawat.workers.dev/
-- Download page: https://doyouni-ghost.tom-salawat.workers.dev/download
+- Record a debt in seconds: amount, direction (I owe / owed to me), person, date, due date.
+- Categories and priority, plus a separate section for shop debts.
+- Per-debt reminders: before the due date, on it, and after it is late.
+- The ghost: answers questions about your money in plain Arabic and turns them into a numbered repayment plan.
+- Voice input in the chat.
+- A per-person invoice image you can send on WhatsApp with that person's full history, direction and remaining balance.
+- JSON backup and restore.
+- Optional account sync between phone and web.
+- Fully Arabic, RTL, no ads.
 
-## The signing keystore
+## Offline
 
-The signing keystore is **not in this repo and must never be**. It is what makes each new build install over the previous one, and anyone holding it can publish an app under the owner's name.
+Everything essential works with no connection: recording debts, payments, reminders, the invoice image and backups. Data lives on the device.
 
-The build reads it from environment variables — `KEYSTORE`, `KS_PASS_FILE`, `KEY_ALIAS` — exactly as `build.sh` shows. Keep a copy somewhere safe outside the repo, at least two of them, one offline. Never put it in a shared service.
+Only two things need a network: talking to the ghost (the model runs behind a proxy) and sync if you link an account. Pull the plug and the rest keeps working.
 
 ## Build
 
-The Android APK is built directly with `build.sh` (aapt2 + kotlinc + d8 + apksigner), no Gradle. Every detail — required versions, environment variables, the signing keystore, and the gates that refuse an empty build — is in [`BUILDING.md`](BUILDING.md):
+No Gradle: `aapt2` + `kotlinc` + `d8` + `apksigner`, straight through.
 
 ```bash
 ANDROID_SDK=~/sdk/android KOTLIN_HOME=~/sdk/kotlinc \
-KEYSTORE=~/my.keystore KS_PASS_FILE=~/ks-pass.txt \
-VERSION_CODE=7 VERSION_NAME=2.4 ./build.sh
+KEYSTORE=~/keys/doyouni.jks KS_PASS_FILE=~/keys/ks-pass.txt \
+VERSION_CODE=88 VERSION_NAME=8.8 ./build.sh
 ```
 
-## Project layout
+Exact tool versions, the environment variables, the gates that refuse an empty APK, and the signing keystore situation are all in [`BUILDING.md`](BUILDING.md).
+
+## Layout
 
 ```
-app/src/main/java/app/doyouni/   MainActivity, Ui, Domain, Reminders, Chat
+app/src/main/java/app/doyouni/   MainActivity, Ui, Domain, Reminders, Chat, Invoice, Sync
 app/src/main/res/                icons, colours, styles
-app/src/main/assets/             fonts (Alexandria, Cairo) and the ghost clips
-tools/                           icon generation and web patching scripts
+app/src/main/assets/             fonts and the ghost clips
 web/index.html                   the web app (the file that is live)
-web/download.html                the download page (QR, icons, download button)
-web/media/                       ghost clips used by the web build
-web/deploy/                      route table and Cloudflare deploy script
-icons/                           the app icon at every size, plus the share card
-build.sh                         build and sign the APK
+web/download.html                the download page
+web/deploy/                      route table and deploy script
+icons/                           the app icon at every size
+docs/                            design spec, tokens, invoice references
+build.sh / pack.sh               build and sign the APK
 ```
 
 ## License
 
-MIT - Tamer Mohamed
+[MIT](LICENSE) — Tamer Mohamed
