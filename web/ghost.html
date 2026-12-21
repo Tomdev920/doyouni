@@ -950,7 +950,7 @@ function renderCards(el,list,emptyEl){
 }
 document.addEventListener('click',e=>{
   const c=e.target.closest('.card');
-  if(c&&!e.target.closest('.act'))openDetail(c.dataset.id);
+  if(c&&!e.target.closest('.act')&&!e.target.closest('.card-acts')&&!e.target.closest('.cbtn')&&!e.target.closest('[data-wa]')&&!e.target.closest('[data-ph]'))openDetail(c.dataset.id);
 });
 
 /* ================= filters / pills ================= */
@@ -962,7 +962,8 @@ function renderPills(el){
 }
 function applyFilter(list){
   return list.filter(d=>{
-    if(query){const q=query.trim();if(q&&!(d.person||'').includes(q)&&!(d.phone||'').includes(q))return false;}
+    if(query){const q=query.trim();const hay=(d.person||'')+' '+(d.notes||'')+' '+(d.phone||'');
+      if(q&&!hay.includes(q))return false;}
     if(filter==='toMe')return d.direction==='toMe'&&!isShop(d);
     if(filter==='onMe')return d.direction==='onMe'&&!isShop(d);
     if(filter==='vlate')return isVeryLate(d);
@@ -1246,24 +1247,31 @@ function openDetail(id){
     if(!(v>0)) return toast('اكتب مبلغ صحيح');
     const cur=state.debts.find(x=>x.id===curDetail); if(!cur) return;
     if(detMode==='inc'){ cur.increases=cur.increases||[]; cur.increases.push({id:uid(),amount:v,date:todayStr()}); toast('تمت إضافة الزيادة'); }
-    else { cur.payments=cur.payments||[]; cur.payments.push({id:uid(),amount:v,date:todayStr()}); toast('تم تسجيل السداد'); }
+    else {
+      const left=remaining(cur);
+      if(v>left+0.001) return toast('المبلغ أكبر من المتبقي ('+fmt(left)+' ج.م)');
+      cur.payments=cur.payments||[]; cur.payments.push({id:uid(),amount:v,date:todayStr()}); toast('تم تسجيل السداد');
+    }
     save(); renderAll(); openDetail(cur.id);
   };
   $('detSettle').onclick=()=>{
     const cur=state.debts.find(x=>x.id===curDetail); if(!cur) return;
     const left=remaining(cur); if(!(left>0)) return toast('الدين متسدد بالكامل');
+    if(!window.confirm('نسجّل سداد كامل للمبلغ الباقي ('+fmt(left)+' ج.م)؟')) return;
     cur.payments=cur.payments||[]; cur.payments.push({id:uid(),amount:left,date:todayStr(),note:'سداد بالكامل'});
     save(); renderAll(); openDetail(cur.id); toast('اتسدد بالكامل');
   };
-  $('detContact').onclick=()=>contactDebt(curDetail,'wa');
+  if($('detContact'))$('detContact').onclick=()=>contactDebt(curDetail,'wa');
   $('detEdit').onclick=()=>{closeOv('ovDetail');openForm(d);};
   $('detDel').onclick=()=>{
+    if(!window.confirm('تحذف الدين ده خلاص؟ الحركة مش هترجع.')) return;
     state.debts=state.debts.filter(x=>x.id!==d.id); save(); renderAll(); closeOv('ovDetail'); toast('تم حذف الدين');
   };
   $('detBody').querySelectorAll('[data-delmove]').forEach(b=>{
     b.onclick=()=>{
       const cur=state.debts.find(x=>x.id===curDetail); if(!cur) return;
       const i=+b.dataset.mi;
+      if(!window.confirm('تحذف الحركة دي من السجل؟')) return;
       if(b.dataset.delmove==='inc'){ cur.increases=(cur.increases||[]).filter((_,k)=>k!==i); toast('تم حذف الزيادة'); }
       else { cur.payments=(cur.payments||[]).filter((_,k)=>k!==i); toast('تم حذف السداد'); }
       save(); renderAll(); openDetail(cur.id);
@@ -1348,7 +1356,7 @@ $('pkRail').addEventListener('click',e=>{
 });
 
 /* ---------- contact the person ---------- */
-function phoneDigits(s){ return String(s||'').replace(/[^0-9]/g,''); }
+function phoneDigits(s){let d=String(s||'').replace(/[^0-9]/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.startsWith('0'))d='20'+d.slice(1);return d;}
 function waUrl(d){
   const dg=phoneDigits(d.phone); const rem=fmt(remaining(d));
   const msg=(d.direction==='toMe'
