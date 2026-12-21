@@ -1530,7 +1530,8 @@ function sysPrompt(){
   'STRATEGY: smallest أو highest   (لو فيه خطة سداد)\n'+
   'BUDGET: رقم   (لو المستخدم ذكر مبلغ شهري)\n\n'+
   'الترتيبين: smallest = أصغر مبلغ الأول (تقفل ديون أكتر بسرعة)، highest = أعلى فائدة/زيادة الأول.\n'+
-  'لو السؤال مش عن خطة سداد: اكتب TEXT و ADVICE بس، وسيب FIGURES و STRATEGY بعيد خالص.';
+  'لو السؤال مش عن خطة سداد: اكتب TEXT و ADVICE بس، وسيب FIGURES و STRATEGY بعيد خالص.\n'+
+  'لو سأل عن إجمالي اللي عليه أو اللي ليه: اكتب TEXT و FIGURES: total,toMe، من غير أي رقم في TEXT.';
 }
 function parseReply(raw){
   const out={text:'',advice:null,figures:null,strategy:null,budget:null};
@@ -1708,6 +1709,22 @@ async function sendChat(text){
   ghostTo('neutral'); sayBubble('...',true);
   const it=parseIntent(text);
   const wantsPlan=/خطة|خطط|أسدد|اسدد|سداد|أبدأ|ابدا|أبدا|قسط|أقسط|اقسط|أدفع|ادفع|دفع|شهر/.test(it.t);
+  /* the totals question: the app answers with its own numbers, no network */
+  const askTotal=/عليا\s*كام|علي\s*كام|كام\s*عليا|كام\s*علي\b|لكام|كام\s*ليا|ليا\s*كام|إجمالي|اجمالي|مجموع|كام\s*دين|كام\s*فلوس/.test(it.t);
+  if(askTotal){
+    const on=onMeList(), to=toMeList();
+    const sum=a=>Math.round(a.reduce((s,d)=>s+(d.total!=null?d.total:d.amount),0));
+    if(!on.length&&!to.length){
+      chat.push({role:'bot',text:'لسه مفيش ديون مسجلة عندي. سجّل أول دين وأنا أحسبلك كل حاجة.',ts:Date.now()});
+    }else{
+      let t='عليك '+fmtI(sum(on))+' ج.م في '+on.length+' ديون';
+      if(to.length) t+='، ولك '+fmtI(sum(to))+' ج.م عند '+to.length+' أشخاص';
+      t+='.';
+      const plan=[{n:fmtI(sum(on)),l:'عليك'},{n:fmtI(sum(to)),l:'لك'}];
+      chat.push({role:'bot',text:t,plan:plan,ts:Date.now()});
+    }
+    saveChat(); renderChat(); ghostTo('happy'); idleBubble(); return;
+  }
   /* arm 1: only when he named a strategy or a monthly amount - the app computes, no network */
   const local=(wantsPlan&&(it.strategy||it.extra||it.budget))?localPlan(text):null;
   if(local){
