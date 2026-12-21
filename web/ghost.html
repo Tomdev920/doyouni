@@ -302,6 +302,16 @@ input,select{font-family:inherit;color:inherit}
 .btn-row.soft{background:var(--lav,#EAEFF6);color:var(--navy);box-shadow:none}
 .sh-h{position:relative;overflow:hidden}
 
+
+/* home sections coloured by state - the old app's sec blocks */
+.sec.vlsec{background:var(--coral-bg);border-radius:calc(22*var(--u));padding:calc(12*var(--u)) calc(12*var(--u)) calc(2*var(--u));margin-top:calc(16*var(--u))}
+.sec.vlsec .sec-h{color:var(--coral-d)}
+.sec.soonsec{background:#FFF2CC;border-radius:calc(22*var(--u));padding:calc(12*var(--u)) calc(12*var(--u)) calc(2*var(--u));margin-top:calc(16*var(--u))}
+.sec.soonsec .sec-h{color:#B7791F}
+.sec.shopsec{background:var(--brown-bg);border-radius:calc(22*var(--u));padding:calc(12*var(--u)) calc(12*var(--u)) calc(2*var(--u));margin-top:calc(16*var(--u))}
+.sec.shopsec .sec-h{color:var(--brown)}
+.card.vl .card-a{color:var(--coral-d)}
+
 /* ---------- chat (copied from the standalone ghost chat page, same numbers) ---------- */
 #s-chat{display:none;padding-bottom:0;min-height:0;height:100vh;height:100dvh;overflow:hidden;position:relative}
 #s-chat.on{display:flex;flex-direction:column}
@@ -636,7 +646,6 @@ input,select{font-family:inherit;color:inherit}
           <div class="slotline" id="overTimesHint">الساعات: 10 ص</div>
         </div>
       </div>
-        </div><!-- /debtFields -->
         <div id="commFields" class="hidden">
           <label class="lbl">اسم الالتزام</label>
           <div class="inp"><input id="cTitle" placeholder="مثال: مدرس الرياضيات" autocomplete="off"></div>
@@ -918,7 +927,7 @@ function prioChip(d){return prioOf(d)===2?'<span class="chip hi">'+ICO.flag+'أ�
 function cardHtml(d){
   const rem=remaining(d),tot=totalOf(d),pct=tot>0?Math.min(100,(tot-rem)/tot*100):0;
   const c=catOf(d);
-  return '<div class="card'+(isShop(d)?' shop':'')+'" data-id="'+d.id+'">'+
+  return '<div class="card'+(isShop(d)?' shop':'')+(isVeryLate(d)?' vl':'')+'" data-id="'+d.id+'">'+
    '<div class="card-top">'+
      '<div class="card-nm">'+
        '<div class="card-p">'+ICO[c.icon]+esc(d.person)+'</div>'+
@@ -1010,14 +1019,18 @@ function renderHome(){
     const rest=list.filter(d=>!isVeryLate(d)&&status(d)!=='soon');
     let html='';
     if(late.length){
-      html+='<div class="sec-h">الديون المتأخرة جدًا<span class="sec-s">متأخر — محتاج متابعة</span></div>';
-      html+=late.map(cardHtml).join('');
+      html+='<div class="sec vlsec"><div class="sec-h">الديون المتأخرة جدًا<span class="sec-s">متأخر — محتاج متابعة</span></div>';
+      html+=late.map(cardHtml).join('')+'</div>';
     }
     if(soon.length){
-      html+='<div class="sec-h">يقترب موعد سدادها</div>';
-      html+=soon.map(cardHtml).join('');
+      html+='<div class="sec soonsec"><div class="sec-h">يقترب موعد سدادها</div>';
+      html+=soon.map(cardHtml).join('')+'</div>';
     }
-    if(rest.length) html+=rest.map(cardHtml).join('');
+    const shopRest=rest.filter(isShop), plainRest=rest.filter(d=>!isShop(d));
+    if(plainRest.length) html+=plainRest.map(cardHtml).join('');
+    if(shopRest.length){
+      html+='<div class="sec shopsec"><div class="sec-h">ديون المحل</div>'+shopRest.map(cardHtml).join('')+'</div>';
+    }
     host.innerHTML=html;
   }
   renderPills($('homePills'));
