@@ -36,7 +36,7 @@
 
 ## البناء
 
-الأندرويد بيتبني بسكريبت `build.sh` مباشرة (aapt2 + kotlinc + d8 + apksigner) من غير Gradle:
+الأندرويد بيتبني بسكريبت `build.sh` مباشرة (aapt2 + kotlinc + d8 + apksigner) من غير Gradle. كل التفاصيل — الإصدارات المطلوبة، والمتغيرات، ومفتاح التوقيع، والبوابات اللي بتمنع بناءً فاضي — في [`BUILDING.md`](BUILDING.md):
 
 ```bash
 ANDROID_SDK=~/sdk/android KOTLIN_HOME=~/sdk/kotlinc \
@@ -97,7 +97,7 @@ The build reads it from environment variables — `KEYSTORE`, `KS_PASS_FILE`, `K
 
 ## Build
 
-The Android APK is built directly with `build.sh` (aapt2 + kotlinc + d8 + apksigner), no Gradle:
+The Android APK is built directly with `build.sh` (aapt2 + kotlinc + d8 + apksigner), no Gradle. Every detail — required versions, environment variables, the signing keystore, and the gates that refuse an empty build — is in [`BUILDING.md`](BUILDING.md):
 
 ```bash
 ANDROID_SDK=~/sdk/android KOTLIN_HOME=~/sdk/kotlinc \
