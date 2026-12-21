@@ -1,5 +1,6 @@
 package app.doyouni
 
+import app.doyouni.R
 import android.app.*
 import android.content.*
 import android.os.Build
@@ -89,24 +90,60 @@ object Reminders {
         for (sbn in nm.activeNotifications) if (sbn.id != 0 && !live.contains(sbn.id)) nm.cancel(sbn.id)
     }
 
-    @Synchronized fun fireDue(c: Context) {
+    @Synchronized fun fireDue(c: Context, src: String = "") {
         val now = System.currentTimeMillis()
-        val st = readState(c)
-        if (st != null) {
-            val p = Store.prefs(c)
-            val posted = HashSet(p.getStringSet("posted", HashSet<String>())!!)
-            val today = ds(dayStart(now))
-            val it = posted.iterator()
-            while (it.hasNext()) { val k = it.next(); val parts = k.split(":"); if (parts.size < 4 || parts[2] < today) it.remove() }
-            val dayStartMs = dayStart(now).timeInMillis
-            val latest = LinkedHashMap<String, Ev>()
-            for (e in events(st, now, 0)) {
-                if (e.time > now || e.time < dayStartMs || posted.contains(e.key)) continue
-                posted.add(e.key); latest[e.debtId] = e
+        var diag = "state=first-run (مفيش بيانات محفوظة لسه)"
+        try {
+            val st = readState(c)
+            if (st != null) {
+                val p = Store.prefs(c)
+                val posted = HashSet(p.getStringSet("posted", HashSet<String>())!!)
+                val today = ds(dayStart(now))
+                val it = posted.iterator()
+                while (it.hasNext()) { val k = it.next(); val parts = k.split(":"); if (parts.size < 4 || parts[2] < today) it.remove() }
+                // catch-up: yesterday's slots count too, so a phone that was asleep or off at the slot minute
+                // still gets the reminder when it next runs instead of silently losing the day
+                val from = dayStart(now).timeInMillis - 86400000L
+                val candidates = ArrayList<Ev>()
+                candidates.addAll(events(st, now, 0))
+                candidates.addAll(events(st, now - 86400000L, 0))
+                candidates.sortBy { it.time }
+                val latest = LinkedHashMap<String, Ev>()
+                for (e in candidates) {
+                    if (e.time > now || e.time < from || posted.contains(e.key)) continue
+                    latest[e.debtId] = e
+                }
+                var dueCount = 0
+                for (e in candidates) if (e.time <= now && e.time >= from && !posted.contains(e.key)) dueCount++
+                var n = 0
+                for (id in latest.keys) {
+                    val ev = latest[id]!!
+                    // hard stop: a slot at or before the last one already shown for this debt is never shown again,
+                    // even if the posted set were ever lost
+                    if (p.getLong("lastPost_$id", 0L) >= ev.time) {
+                        for (e in candidates) if (e.debtId == id && e.time <= ev.time) posted.add(e.key)
+                        continue
+                    }
+                    for (d in Dm.list(st.optJSONArray("debts"))) {
+                        if (id == d.optString("id") && post(c, st, d)) {
+                            // consume the whole backlog up to this slot, not only the slot that posted: otherwise
+                            // the earlier slots stay "unposted" and fire again on the next open (8.6 bug)
+                            for (e in candidates) if (e.debtId == id && e.time <= ev.time) posted.add(e.key)
+                            p.edit().putLong("lastPost_$id", ev.time).commit()
+                            n++
+                        }
+                    }
+                }
+                p.edit().putStringSet("posted", posted).commit()
+                diag = "state=ok debts=${Dm.list(st.optJSONArray("debts")).size} due=$dueCount posted=$n"
             }
-            p.edit().putStringSet("posted", posted).apply()
-            for (id in latest.keys) for (d in Dm.list(st.optJSONArray("debts"))) if (id == d.optString("id")) post(c, st, d)
+        } catch (e: Exception) {
+            diag = "error=${e.javaClass.simpleName}"
         }
+        Store.prefs(c).edit()
+            .putString("remDiag", (if (src.isEmpty()) "" else "$src · ") + diag + " · " +
+                java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.US).format(java.util.Date()))
+            .apply()
         reschedule(c)
     }
 
@@ -128,10 +165,10 @@ object Reminders {
         return PendingIntent.getActivity(c, rc, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
-    fun post(c: Context, st: JSONObject, d: JSONObject) {
+    fun post(c: Context, st: JSONObject, d: JSONObject): Boolean {
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (!nm.areNotificationsEnabled()) return
-        if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        if (!nm.areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) return false
         ensureChannel(c)
         val id = d.optString("id"); val person = d.optString("person")
         val rem = Dm.remaining(d); val tot = Dm.total(d)
@@ -167,7 +204,7 @@ object Reminders {
             .addAction(Notification.Action.Builder(null, "سداد", openPi(c, id, true, notifId(id) * 4 + 1)).build())
             .addAction(Notification.Action.Builder(null, "تأجيل", snoozePi(c, id)).build())
             .addAction(Notification.Action.Builder(null, "تفاصيل", openPi(c, id, false, notifId(id) * 4 + 3)).build())
-        nm.notify(notifId(id), b.build())
+        return try { nm.notify(notifId(id), b.build()); true } catch (e: Exception) { false }
     }
 
     fun postTest(c: Context) {
@@ -216,5 +253,5 @@ class ActionReceiver : BroadcastReceiver() {
         if (Reminders.ACT_SNOOZE == i.action) Reminders.snooze(c, id) else if (Reminders.ACT_REPOST == i.action) Reminders.repost(c, id)
     }
 }
-class BootReceiver : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { Reminders.fireDue(c) } }
-class AlarmReceiver : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { Reminders.fireDue(c) } }
+class BootReceiver : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { Reminders.fireDue(c, "تشغيل/تحديث") } }
+class AlarmReceiver : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { Reminders.fireDue(c, "منبّه") } }

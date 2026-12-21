@@ -89,10 +89,25 @@ object Dm {
     val SLOTS = mapOf(1 to intArrayOf(9), 2 to intArrayOf(9, 18), 3 to intArrayOf(9, 14, 19), 4 to intArrayOf(8, 12, 16, 20))
     val OSLOTS = mapOf(1 to intArrayOf(10), 2 to intArrayOf(10, 19), 3 to intArrayOf(9, 14, 20))
     fun dayWord(n: Int) = if (n == 1) "يوم" else if (n == 2) "يومين" else "$n " + (if (n <= 10) "أيام" else "يوم")
-    val CATS = listOf("teacher" to "مدرس", "shop" to "متجر", "tire" to "محل كاوتش", "market" to "سوبر ماركت", "baker" to "خباز", "mobile" to "محل", "person" to "شخص عادي")
+    // One shop category. 'mobile' is canonical and its label is «محل»; the old separate 'shop' («متجر»)
+    // was merged into it, so there is one chip, one bucket and one tile.
+    val CATS = listOf("teacher" to "مدرس", "tire" to "محل كاوتش", "market" to "سوبر ماركت", "baker" to "خباز", "mobile" to "محل", "person" to "شخص عادي")
     fun isShop(d: JSONObject): Boolean = catId(d) == "mobile"
-    fun catId(d: JSONObject): String { val c = d.optString("cat"); return if (CATS.any { it.first == c }) c else "person" }
-    fun catLabel(id: String) = CATS.first { it.first == id }.second
+    fun catId(d: JSONObject): String {
+        val c = d.optString("cat")
+        if (c == "shop") return "mobile"        // old key, same thing as mobile now
+        return if (CATS.any { it.first == c }) c else "person"
+    }
+
+    /** collapse the retired 'shop' category into 'mobile' everywhere, so old data is never split across two keys */
+    fun migrate(st: JSONObject): Boolean {
+        var changed = false
+        for (d in list(st.optJSONArray("debts"))) {
+            if (d.optString("cat") == "shop") { d.put("cat", "mobile"); changed = true }
+        }
+        return changed
+    }
+    fun catLabel(id: String) = CATS.firstOrNull { it.first == id }?.second ?: id
     fun daysLeftTxt(d: JSONObject, short: Boolean = false): String {
         val due = due(d); if (due.isEmpty() || settled(d)) return ""
         val n = diffDays(due); if (n < 0) return ""
