@@ -173,7 +173,7 @@ input,select{font-family:inherit;color:inherit}
 .sh-x{margin-inline-start:auto;width:calc(36.4*var(--u));height:calc(36.4*var(--u));border-radius:50%;
   background:var(--soft);color:var(--body-2);display:flex;align-items:center;justify-content:center;flex:none}
 .sh-x svg{width:calc(15.6*var(--u));height:calc(15.6*var(--u))}
-.sh-b{flex:1;overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(10*var(--u))}
+.sh-b{flex:1;overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(10*var(--u));position:relative}
 .sh-f{display:flex;gap:calc(8.7*var(--u));padding:calc(18.2*var(--u)) 0 calc(19.9*var(--u));flex:none;background:var(--card)}
 .btn-pri{flex:1;height:calc(58.5*var(--u));border-radius:var(--r-pill);background:var(--navy);color:var(--on-navy);
   font-size:calc(14.9*var(--u));font-weight:600;line-height:1;box-shadow:var(--sh-primary)}
@@ -303,6 +303,28 @@ input,select{font-family:inherit;color:inherit}
 .cbtn.ph{background:var(--lav,#E2E5F6);color:var(--navy-2)}
 /* detail screen */
 .slotline{font-size:calc(10.4*var(--u));font-weight:500;color:var(--muted);margin-top:calc(5*var(--u))}
+/* ---------- contacts picker ---------- */
+.pickb{width:calc(26*var(--u));height:calc(26*var(--u));display:flex;align-items:center;justify-content:center;
+  color:var(--navy-2);flex:none;background:none;border:0;padding:0}
+.pickb svg{width:calc(15*var(--u));height:calc(15*var(--u))}
+.perm{text-align:center;padding:calc(26*var(--u)) calc(8*var(--u))}
+.perm-ic{width:calc(56*var(--u));height:calc(56*var(--u));border-radius:50%;background:var(--soft);
+  display:flex;align-items:center;justify-content:center;margin:0 auto calc(12*var(--u));color:var(--navy-2)}
+.perm-ic svg{width:calc(24*var(--u));height:calc(24*var(--u))}
+.perm-t{margin:0;font-size:calc(13.5*var(--u));font-weight:700}
+.perm-s{margin:calc(6*var(--u)) auto calc(16*var(--u));max-width:calc(250*var(--u));font-size:calc(11.6*var(--u));
+  font-weight:500;color:var(--body-2);line-height:1.7}
+.pgroup{padding:calc(11*var(--u)) 0 calc(3*var(--u));font-size:calc(10.9*var(--u));font-weight:700;color:var(--muted)}
+.pitem{display:flex;align-items:center;gap:calc(10*var(--u));width:100%;text-align:start;padding:calc(9.5*var(--u)) 0;
+  border-bottom:1px solid var(--note-border);background:none;border-inline:0;border-top:0}
+.pitem .pav{width:calc(34*var(--u));height:calc(34*var(--u));border-radius:50%;background:var(--soft);color:var(--navy-2);
+  display:flex;align-items:center;justify-content:center;font-size:calc(12.4*var(--u));font-weight:700;flex:none}
+.pitem .pn{flex:1;min-width:0;font-size:calc(12.8*var(--u));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pitem .pp{font-size:calc(11*var(--u));font-weight:500;color:var(--muted);direction:ltr;flex:none}
+.prail{position:absolute;inset-inline-end:calc(2*var(--u));top:calc(185*var(--u));display:flex;flex-direction:column;
+  gap:calc(1*var(--u));z-index:6;background:rgba(255,255,255,.82);border-radius:calc(9*var(--u));padding:calc(3*var(--u)) 0}
+.prail button{width:calc(18*var(--u));height:calc(16*var(--u));font-size:calc(9.4*var(--u));font-weight:700;
+  color:var(--navy-2);display:flex;align-items:center;justify-content:center;background:none;border:0}
 .det-line{display:flex;justify-content:space-between;gap:calc(10*var(--u));font-size:calc(11.6*var(--u));font-weight:500;
   color:var(--body-2);padding:calc(4*var(--u)) 0}
 .det-line b{font-weight:700;color:var(--ink)}
@@ -471,7 +493,7 @@ input,select{font-family:inherit;color:inherit}
         <div class="tiles hidden" id="catTiles"></div>
 
         <label class="lbl">رقم التليفون (اختياري)</label>
-        <div class="inp"><span class="ibox" data-ico="phone"></span><input id="fPhone" type="tel" inputmode="tel" placeholder="مثال: 01012345678" autocomplete="off"></div>
+        <div class="inp"><span class="ibox" data-ico="phone"></span><input id="fPhone" type="tel" inputmode="tel" placeholder="مثال: 01012345678" autocomplete="off"><button class="pickb" id="fPick" type="button" aria-label="من جهات الاتصال" data-ico="user"></button></div>
 
         <label class="lbl">المبلغ (ج.م)</label>
         <div class="inp num"><input id="fAmount" type="number" inputmode="decimal" placeholder="0"></div>
@@ -630,6 +652,32 @@ input,select{font-family:inherit;color:inherit}
       <div class="sh-f">
         <button class="btn-pri" data-close="ovDetail">إغلاق</button>
       </div>
+    </div>
+  </div>
+
+
+  <!-- ============ CONTACTS PICKER ============ -->
+  <div class="ov" id="ovPick">
+    <div class="back" data-close="ovPick"></div>
+    <div class="sheet">
+      <div class="grab"></div>
+      <div class="sh-h">
+        <img class="ghost" data-g alt="">
+        <h2 class="sh-t">جهات الاتصال</h2>
+        <button class="sh-x" data-close="ovPick" aria-label="إغلاق" data-ico="x"></button>
+      </div>
+      <div class="sh-b" id="pkBody">
+        <div class="search"><span data-ico="search"></span>
+          <input id="pkQ" type="search" placeholder="دوّر باسم الشخص..." autocomplete="off"></div>
+        <div id="pkPerm" class="perm">
+          <div class="perm-ic" data-ico="user"></div>
+          <p class="perm-t">عايزين إذن الوصول لجهات الاتصال</p>
+          <p class="perm-s">عشان تختار رقم من دفتر تليفونك بدل ما تكتبه بإيدك.</p>
+          <button class="btn-pri" id="pkAllow" type="button">اسمح بالوصول</button>
+        </div>
+        <div id="pkList" class="hidden"></div>
+      </div>
+      <div id="pkRail" class="prail hidden"></div>
     </div>
   </div>
 
@@ -928,7 +976,7 @@ function openForm(d){
   $('remBlock').classList.add('hidden');
   $('fDue').onchange();
   syncSeg();syncCat();syncBefore();syncAuto();syncSlots();
-  setMore(d?!!(d.dueDate||(d.notes||'').trim()||prioOf(d)>0):true);
+  setMore(d?!!(d.dueDate||(d.notes||'').trim()||prioOf(d)>0):false);
   openOv('ovAdd');
   $('ovAdd').querySelector('.sh-b').scrollTop=0;
 }
@@ -1064,6 +1112,80 @@ function openDetail(id){
   openOv('ovDetail');
 };
 
+
+
+/* ================= contacts picker =================
+   WEB: the sample list below is a stand-in. A browser page cannot read the address book.
+   ANDROID: replace SAMPLE_CONTACTS + openContacts() with the real picker (READ_CONTACTS or the
+   system contact intent) and hand the chosen number back through pickPhone(number). Nothing else
+   in the flow changes: same sheet, same search, same letter rail, same hand-back to the form. */
+const SAMPLE_CONTACTS = [
+  {n:'أحمد محمود', p:'01012345678'},
+  {n:'أسماء فتحي', p:'01198765432'},
+  {n:'إسلام عبد الله', p:'01234567890'},
+  {n:'بسمة سعيد', p:'01011223344'},
+  {n:'تامر محمد', p:'01065290347'},
+  {n:'حسن علي', p:'01277889900'},
+  {n:'خالد مصطفى', p:'01099887766'},
+  {n:'رنا إبراهيم', p:'01144556677'},
+  {n:'سارة عبد الرحمن', p:'01200112233'},
+  {n:'شريف كمال', p:'01066778899'},
+  {n:'عبد الرحمن محمد السيد إبراهيم', p:'01122334455'},
+  {n:'فاطمة الزهراء', p:'01255667788'},
+  {n:'محمود عبد العزيز', p:'01033445566'},
+  {n:'منى صلاح', p:'01188990011'},
+  {n:'نور الهدى', p:'01244332211'},
+  {n:'يوسف حسن', p:'01077665544'}
+];
+let pkGranted = false;
+function pkInitial(name){ return (name||'؟').trim().charAt(0); }
+function openContacts(){
+  $('pkQ').value='';
+  renderContacts('');
+  openOv('ovPick');
+  $('pkBody').scrollTop=0;
+}
+function renderContacts(q){
+  const perm=$('pkPerm'), list=$('pkList'), rail=$('pkRail');
+  if(!pkGranted){
+    perm.classList.remove('hidden'); list.classList.add('hidden'); rail.classList.add('hidden');
+    return;
+  }
+  perm.classList.add('hidden'); list.classList.remove('hidden'); rail.classList.remove('hidden');
+  const term=(q||'').trim();
+  const rows=SAMPLE_CONTACTS.filter(c=>!term||c.n.includes(term)||c.p.includes(term))
+    .sort((a,b)=>a.n.localeCompare(b.n,'ar'));
+  if(!rows.length){
+    list.innerHTML='<div class="perm"><div class="perm-t">مفيش حد بالاسم ده.</div>'+
+      '<p class="perm-s">جرّب حرف تاني أو اكتب جزء من الرقم.</p></div>';
+    rail.innerHTML='';
+    return;
+  }
+  const groups={}; const order=[];
+  rows.forEach(c=>{ const L=pkInitial(c.n); if(!groups[L]){groups[L]=[];order.push(L);} groups[L].push(c); });
+  list.innerHTML=order.map(L=>'<div class="pgroup" id="pg-'+L+'">'+esc(L)+'</div>'+
+    groups[L].map(c=>'<button type="button" class="pitem" data-pick="'+esc(c.p)+'">'+
+      '<span class="pav">'+esc(pkInitial(c.n))+'</span>'+
+      '<span class="pn">'+esc(c.n)+'</span>'+
+      '<span class="pp">'+esc(c.p)+'</span></button>').join('')).join('');
+  rail.innerHTML=order.map(L=>'<button type="button" data-jump="'+L+'">'+esc(L)+'</button>').join('');
+}
+function pickPhone(num){
+  $('fPhone').value=num;
+  closeOv('ovPick');
+  toast('تم اختيار الرقم');
+}
+$('fPick').onclick=()=>openContacts();
+$('pkAllow').onclick=()=>{ pkGranted=true; renderContacts($('pkQ').value); };
+$('pkQ').addEventListener('input',e=>renderContacts(e.target.value));
+$('pkList').addEventListener('click',e=>{
+  const b=e.target.closest('[data-pick]'); if(!b) return;
+  pickPhone(b.dataset.pick);
+});
+$('pkRail').addEventListener('click',e=>{
+  const b=e.target.closest('[data-jump]'); if(!b) return;
+  const el=$('pg-'+b.dataset.jump); if(el) el.scrollIntoView({block:'start'});
+});
 
 /* ---------- contact the person ---------- */
 function phoneDigits(s){ return String(s||'').replace(/[^0-9]/g,''); }
@@ -1532,6 +1654,7 @@ if (QP.get('open') === 'add') {
 if (QP.get('open') === 'rem') { renderReminders(); openOv('ovRem'); }
 if (QP.get('open') === 'set') { $('sVlate').value = vlateDays(); openOv('ovSet'); }
 if (QP.get('open') === 'acc') { openOv('ovAcc'); }
+if (QP.get('open') === 'pick') { openContacts(); if(QP.get('granted')==='1'){pkGranted=true;renderContacts(QP.get('q')||'');} }
 if (QP.get('scroll') === 'rem') { const rb=$('remBlock'); if(rb) rb.scrollIntoView({block:'center'}); }
 if (QP.get('open') === 'detail') { openDetail(QP.get('id') || (state.debts[0] && state.debts[0].id)); }
 </script>
