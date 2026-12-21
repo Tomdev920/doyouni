@@ -271,14 +271,24 @@ input,select{font-family:inherit;color:inherit}
 .rem-item .rm-d{font-size:calc(10.1*var(--u));font-weight:500;color:var(--muted);margin-top:calc(2*var(--u))}
 .rem-item .rm-a{font-size:calc(12.5*var(--u));font-weight:700}
 
+
+/* settings sheet buttons - the old app's .btn, same box */
+.btn-row{width:100%;border:none;border-radius:calc(16*var(--u));padding:calc(14*var(--u));font-family:inherit;
+  font-size:calc(15*var(--u));font-weight:900;cursor:pointer;display:block;margin-top:calc(10*var(--u));
+  text-align:center;transition:transform .14s ease}
+.btn-row:active{transform:scale(.97)}
+.btn-row.solid{background:var(--navy);color:#fff;box-shadow:0 calc(6*var(--u)) calc(14*var(--u)) rgba(61,90,120,.18)}
+.btn-row.soft{background:var(--lav,#EAEFF6);color:var(--navy);box-shadow:none}
+.sh-h{position:relative;overflow:hidden}
+
 /* ---------- chat (copied from the standalone ghost chat page, same numbers) ---------- */
 #s-chat{display:none;padding-bottom:0;min-height:0;height:100vh;height:100dvh;overflow:hidden;position:relative}
 #s-chat.on{display:flex;flex-direction:column}
 .gh-stage{position:relative;margin:.9rem .4rem 0;flex:none}
-.gh-slot{position:relative;aspect-ratio:347 / 400;width:100%;max-height:40vh;overflow:hidden}
+.gh-slot{position:relative;width:100%;max-width:390px;height:337px;margin:0 auto;overflow:hidden}
 .gh-scale{position:absolute;inset:0;transform:scale(1.02);transform-origin:50% 8%;
   transition:transform .5s cubic-bezier(.22,.61,.36,1)}
-.ghostv{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center top;
+.ghostv{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;
   opacity:1;transition:opacity .5s ease;will-change:opacity;mix-blend-mode:multiply;pointer-events:none;background:transparent}
 .ghostv.is-off{opacity:0}
 .ghostv.is-bridge{display:none;z-index:3}
@@ -290,8 +300,8 @@ input,select{font-family:inherit;color:inherit}
 .gh-label{font-size:.66rem;color:var(--muted);line-height:1.5;margin-bottom:.15rem}
 .gh-text{margin:0;font-size:.94rem;line-height:1.75;font-weight:500}
 .gh-text.soft{color:#5C6875}
-.gh-mid{flex:1;min-height:0;display:flex;flex-direction:column}
-.gh-chat{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+.gh-mid{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--bg);margin-top:.7rem;border-top:1px solid rgba(211,220,228,.65)}
+.gh-chat{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--bg);padding-top:.8rem;
   padding:.35rem 1.25rem .1rem;display:flex;flex-direction:column;gap:.5rem}
 .gh-chat .gh-msg{display:flex;flex-direction:column;max-width:84%;min-width:0}
 .gh-chat .gh-msg.gh-from{align-self:flex-start;align-items:flex-start}
@@ -522,7 +532,6 @@ input,select{font-family:inherit;color:inherit}
     <div class="sheet">
       <div class="grab"></div>
       <div class="sh-h">
-        <img class="ghost" data-g alt="">
         <h2 class="sh-t" id="addTitle">إضافة دين جديد</h2>
         <button class="sh-x" data-close="ovAdd" aria-label="إغلاق" data-ico="x"></button>
       </div>
@@ -612,7 +621,6 @@ input,select{font-family:inherit;color:inherit}
     <div class="sheet">
       <div class="grab"></div>
       <div class="sh-h">
-        <img class="ghost" data-g alt="">
         <h2 class="sh-t">التذكيرات</h2>
         <button class="sh-x" data-close="ovRem" aria-label="إغلاق" data-ico="x"></button>
       </div>
@@ -641,7 +649,6 @@ input,select{font-family:inherit;color:inherit}
     <div class="sheet">
       <div class="grab"></div>
       <div class="sh-h">
-        <img class="ghost" data-g alt="">
         <h2 class="sh-t">الإعدادات والنسخ الاحتياطي</h2>
         <button class="sh-x" data-close="ovSet" aria-label="إغلاق" data-ico="x"></button>
       </div>
@@ -670,7 +677,6 @@ input,select{font-family:inherit;color:inherit}
     <div class="sheet">
       <div class="grab"></div>
       <div class="sh-h">
-        <img class="ghost" data-g alt="">
         <h2 class="sh-t">ربط التطبيق بحساب</h2>
         <button class="sh-x" data-close="ovAcc" aria-label="إغلاق" data-ico="x"></button>
       </div>
@@ -695,7 +701,6 @@ input,select{font-family:inherit;color:inherit}
     <div class="sheet">
       <div class="grab"></div>
       <div class="sh-h">
-        <img class="ghost" data-g alt="">
         <h2 class="sh-t" id="detTitle">تفاصيل الدين</h2>
         <button class="sh-x" data-close="ovDetail" aria-label="إغلاق" data-ico="x"></button>
       </div>
@@ -713,7 +718,6 @@ input,select{font-family:inherit;color:inherit}
     <div class="sheet">
       <div class="grab"></div>
       <div class="sh-h">
-        <img class="ghost" data-g alt="">
         <h2 class="sh-t">جهات الاتصال</h2>
         <button class="sh-x" data-close="ovPick" aria-label="إغلاق" data-ico="x"></button>
       </div>
