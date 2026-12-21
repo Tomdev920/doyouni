@@ -1223,6 +1223,11 @@ function openDetail(id){
     '</div>'+
     '<div id="payBox" class="hidden"><label class="lbl" id="payLbl">مبلغ السداد</label>'+
       '<div class="inp num"><input id="payAmt" type="number" inputmode="decimal" placeholder="0"></div>'+
+      '<label class="lbl">التاريخ</label>'+
+      '<div class="inp tap"><span class="val" id="payDateTxt">—</span><span class="ibox" data-ico="cal"></span>'+
+      '<input type="date" id="payDate" class="ovinp"></div>'+
+      '<label class="lbl">ملاحظة (اختياري)</label>'+
+      '<div class="inp"><input id="payNote" placeholder="مثال: دفعة أولى" autocomplete="off"></div>'+
       '<div class="det-acts"><button class="btn-row solid" id="paySave">حفظ الحركة</button>'+
       '<button class="btn-row soft" id="payCancel">إلغاء</button></div></div>'+
     '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:calc(16*var(--u))">'+
@@ -1237,7 +1242,10 @@ function openDetail(id){
     detMode=mode;
     const box=$('payBox'); box.classList.remove('hidden');
     $('payLbl').textContent = mode==='inc' ? 'قيمة الزيادة' : 'مبلغ السداد';
-    $('payAmt').value=''; $('payAmt').focus();
+    $('payAmt').value=''; $('payNote').value='';
+    $('payDate').value=todayStr(); $('payDateTxt').textContent=fmtDate(todayStr());
+    $('payDate').onchange=()=>{$('payDateTxt').textContent=fmtDate($('payDate').value||todayStr());};
+    $('payAmt').focus();
   };
   $('detInc').onclick=()=>openBox('inc');
   $('detPayRow').onclick=()=>openBox('pay');
@@ -1246,11 +1254,13 @@ function openDetail(id){
     const v=parseFloat($('payAmt').value);
     if(!(v>0)) return toast('اكتب مبلغ صحيح');
     const cur=state.debts.find(x=>x.id===curDetail); if(!cur) return;
-    if(detMode==='inc'){ cur.increases=cur.increases||[]; cur.increases.push({id:uid(),amount:v,date:todayStr()}); toast('تمت إضافة الزيادة'); }
+    const mvDate=$('payDate').value||todayStr();
+    const mvNote=($('payNote').value||'').trim();
+    if(detMode==='inc'){ cur.increases=cur.increases||[]; cur.increases.push({id:uid(),amount:v,date:mvDate,note:mvNote}); toast('تمت إضافة الزيادة'); }
     else {
       const left=remaining(cur);
       if(v>left+0.001) return toast('المبلغ أكبر من المتبقي ('+fmt(left)+' ج.م)');
-      cur.payments=cur.payments||[]; cur.payments.push({id:uid(),amount:v,date:todayStr()}); toast('تم تسجيل السداد');
+      cur.payments=cur.payments||[]; cur.payments.push({id:uid(),amount:v,date:mvDate,note:mvNote}); toast('تم تسجيل السداد');
     }
     save(); renderAll(); openDetail(cur.id);
   };
