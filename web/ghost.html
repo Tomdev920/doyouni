@@ -105,6 +105,16 @@ input,select{font-family:inherit;color:inherit}
 .card{background:var(--card);border-radius:var(--r-card);box-shadow:var(--sh-card);padding:calc(14.7*var(--u));position:relative}
 .card-top{display:flex;align-items:flex-start;gap:calc(10*var(--u))}
 .card-nm{flex:1;min-width:0}
+.card-nm{min-width:0;flex:1}
+.card-p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.card-p svg{flex:none}
+.card-a.sm{font-size:calc(10.6*var(--u));letter-spacing:-.02em}
+.card-a.sm small{font-size:calc(8*var(--u))}
+.card-a{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-amt{max-width:48%;overflow:hidden;flex:none}
+.chip{white-space:nowrap}
+.strip .st-n.sm{font-size:calc(9.6*var(--u));letter-spacing:-.02em}
+.st-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card-p{display:flex;align-items:center;gap:calc(6.9*var(--u));font-size:calc(13.5*var(--u));font-weight:600;line-height:1.4}
 .card-p svg{width:calc(17.3*var(--u));height:calc(17.3*var(--u));color:var(--navy-2);flex:none}
 .card-cat{font-size:calc(10.1*var(--u));font-weight:500;color:var(--muted);margin-top:calc(2*var(--u));
@@ -506,12 +516,12 @@ input,select{font-family:inherit;color:inherit}
           <div class="days" id="fBefore"></div>
           <label class="lbl">مرات التذكير يوم السداد</label>
           <div class="inp tap"><span class="val" id="fDueTimesTxt">3 مرات (9 ص، 2 م، 7 م)</span><span data-ico="chevdn"></span>
-            <select id="fDueTimes" class="ovinp"><option value="1">مرة واحدة (9 ص)</option><option value="2">مرتين (9 ص، 2 م)</option><option value="3" selected>3 مرات (9 ص، 2 م، 7 م)</option></select>
+            <select id="fDueTimes" class="ovinp"><option value="1">مرة واحدة (9 ص)</option><option value="2">مرتين (9 ص، 2 م)</option><option value="3" selected>3 مرات (9 ص، 2 م، 7 م)</option><option value="4">4 مرات (8 ص، 12 م، 4 م، 8 م)</option></select>
           </div>
           <div class="slotline" id="dueTimesHint">الساعات: 9 ص، 2 م، 7 م</div>
           <label class="lbl">بعد الموعد (لو اتأخر) ذكّرني كل يوم لحد السداد</label>
           <div class="inp tap"><span class="val" id="fOverTimesTxt">مرة في اليوم</span><span data-ico="chevdn"></span>
-            <select id="fOverTimes" class="ovinp"><option value="0">مفيش</option><option value="1" selected>مرة في اليوم</option><option value="2">مرتين في اليوم</option></select>
+            <select id="fOverTimes" class="ovinp"><option value="0">مفيش</option><option value="1" selected>مرة في اليوم</option><option value="2">مرتين في اليوم</option><option value="3">3 مرات في اليوم</option></select>
           </div>
           <div class="slotline" id="overTimesHint">الساعات: 10 ص</div>
         </div>
@@ -737,7 +747,7 @@ function cardHtml(d){
        '<div class="card-p">'+ICO[c.icon]+esc(d.person)+'</div>'+
        '<div class="card-cat">'+esc(c.label)+' · '+(d.direction==='toMe'?'ليك':'عليك')+'</div>'+
      '</div>'+
-     '<div class="card-amt"><div class="card-a">'+fmt(rem)+'<small>ج.م</small></div>'+
+     '<div class="card-amt"><div class="card-a'+(fmt(rem).length>9?' sm':'')+'">'+fmt(rem)+'<small>ج.م</small></div>'+
        '<div class="card-sub">'+(d.direction==='toMe'?'ليّ':'عليّا')+' · من '+fmt(tot)+'</div></div>'+
      (d.phone?'<div class="card-acts">'+
         '<button class="cbtn wa" data-wa="'+d.id+'" aria-label="واتساب">'+ICO.wa+'</button>'+
@@ -787,12 +797,29 @@ function renderHome(){
   const onMe=act.filter(d=>d.direction==='onMe'&&!isShop(d)).reduce((s,d)=>s+remaining(d),0);
   const toMe=act.filter(d=>d.direction==='toMe'&&!isShop(d)).reduce((s,d)=>s+remaining(d),0);
   const shop=act.filter(isShop).reduce((s,d)=>s+remaining(d),0);
-  $('stOnMe').innerHTML=fmt(onMe)+'<small>ج.م</small>';
-  $('stToMe').innerHTML=fmt(toMe)+'<small>ج.م</small>';
-  $('stShop').innerHTML=fmt(shop)+'<small>ج.م</small>';
+  const st=(el,v)=>{el.className='st-n'+(fmt(v).length>9?' sm':'');el.innerHTML=fmt(v)+'<small>ج.م</small>';};
+  st($('stOnMe'),onMe);st($('stToMe'),toMe);st($('stShop'),shop);
   const none=state.debts.length===0;
-  $('homeTop').classList.toggle('hidden',!none);
+  $('homeTop').classList.remove('hidden');
   $('homeHint').classList.toggle('hidden',!none);
+  const bt=$('homeTop').querySelector('.bub-t'), bs=$('homeTop').querySelector('.bub-s');
+  if(none){
+    bt.textContent='لسه مفيش ديون متسجلة.';
+    bs.textContent='اضغط + وسجّل أول دين، ليك أو عليك.';
+  }else{
+    const late=act.filter(d=>d.dueDate&&diffDays(d.dueDate)<0);
+    const soon=act.filter(d=>d.dueDate&&diffDays(d.dueDate)>=0).sort((a,b)=>diffDays(a.dueDate)-diffDays(b.dueDate))[0];
+    if(late.length){
+      bt.textContent='عندك '+late.length+(late.length===1?' دين متأخر':' ديون متأخرة')+'.';
+      bs.textContent='أقربهم '+late[0].person+' · '+fmt(remaining(late[0]))+' ج.م';
+    }else if(soon){
+      bt.textContent='أقرب موعد سداد: '+soon.person+'.';
+      bs.textContent='فاضل '+dayWordAr(diffDays(soon.dueDate))+' · '+fmt(remaining(soon))+' ج.م';
+    }else{
+      bt.textContent='عندك '+act.length+' دين مفتوح.';
+      bs.textContent='من غير مواعيد سداد محددة.';
+    }
+  }
   const list=applyFilter(state.debts.slice().sort((a,b)=>{
     const pa=prioOf(b)-prioOf(a); if(pa)return pa;
     const da=a.dueDate?diffDays(a.dueDate):9e9, db=b.dueDate?diffDays(b.dueDate):9e9;
