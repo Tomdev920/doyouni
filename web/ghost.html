@@ -311,6 +311,14 @@ input,select{font-family:inherit;color:inherit}
 .sec.shopsec{background:var(--brown-bg);border-radius:calc(22*var(--u));padding:calc(12*var(--u)) calc(12*var(--u)) calc(2*var(--u));margin-top:calc(16*var(--u))}
 .sec.shopsec .sec-h{color:var(--brown)}
 .card.vl .card-a{color:var(--coral-d)}
+.sec-tg{width:100%;border:none;background:none;font-family:inherit;color:inherit;cursor:pointer;text-align:start;
+  display:flex;align-items:center;justify-content:space-between;gap:calc(8*var(--u));padding:calc(6*var(--u)) calc(2*var(--u))}
+.sec-tg .sec-t{display:flex;align-items:center;gap:calc(7*var(--u));flex-wrap:wrap}
+.sec-tg .cnt{font-weight:900;color:var(--navy)}
+.sec-tg .chev{width:calc(19*var(--u));height:calc(19*var(--u));flex:none;transition:transform .2s;color:var(--muted)}
+.sec-tg .chev.shut{transform:rotate(90deg)}
+.sec .cards.hidden{display:none}
+
 
 /* ---------- chat (copied from the standalone ghost chat page, same numbers) ---------- */
 #s-chat{display:none;padding-bottom:0;min-height:0;height:100vh;height:100dvh;overflow:hidden;position:relative}
@@ -978,6 +986,24 @@ document.addEventListener('click',e=>{
   renderAll();
 });
 
+
+/* collapsible home sections - the old app's colSec, state kept in the store */
+function secClosed(){ state.ui=state.ui||{}; state.ui.secClosed=state.ui.secClosed||{}; return state.ui.secClosed; }
+function secBlock(key,cls,title,items,extra){
+  const closed=!!secClosed()[key];
+  return '<div class="sec '+cls+'">'+
+    '<button type="button" class="sec-h sec-tg" data-sec="'+key+'" aria-expanded="'+(!closed)+'">'+
+      '<span class="sec-t">'+title+' <span class="cnt">('+items.length+')</span>'+(extra||'')+'</span>'+
+      '<svg class="chev'+(closed?' shut':'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>'+
+    '</button>'+
+    '<div class="cards'+(closed?' hidden':'')+'">'+items.map(cardHtml).join('')+'</div>'+
+  '</div>';
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.sec-tg'); if(!b) return;
+  const k=b.dataset.sec, m=secClosed();
+  m[k]=!m[k]; save(); renderHome();
+});
 /* ================= home + list ================= */
 function renderHome(){
   const act=state.debts.filter(d=>!isSettled(d));
@@ -1019,19 +1045,11 @@ function renderHome(){
     const soon=list.filter(d=>!isVeryLate(d)&&status(d)==='soon');
     const rest=list.filter(d=>!isVeryLate(d)&&status(d)!=='soon');
     let html='';
-    if(late.length){
-      html+='<div class="sec vlsec"><div class="sec-h">الديون المتأخرة جدًا<span class="sec-s">متأخر — محتاج متابعة</span></div>';
-      html+=late.map(cardHtml).join('')+'</div>';
-    }
-    if(soon.length){
-      html+='<div class="sec soonsec"><div class="sec-h">يقترب موعد سدادها</div>';
-      html+=soon.map(cardHtml).join('')+'</div>';
-    }
+    if(late.length) html+=secBlock('vl','vlsec','الديون المتأخرة جدًا',late,'<span class="sec-s">متأخر — محتاج متابعة</span>');
+    if(soon.length) html+=secBlock('soon','soonsec','يقترب موعد سدادها',soon,'');
     const shopRest=rest.filter(isShop), plainRest=rest.filter(d=>!isShop(d));
     if(plainRest.length) html+=plainRest.map(cardHtml).join('');
-    if(shopRest.length){
-      html+='<div class="sec shopsec"><div class="sec-h">ديون المحل</div>'+shopRest.map(cardHtml).join('')+'</div>';
-    }
+    if(shopRest.length) html+=secBlock('shop','shopsec','ديون المحل',shopRest,'');
     host.innerHTML=html;
   }
   renderPills($('homePills'));
