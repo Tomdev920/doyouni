@@ -271,29 +271,76 @@ input,select{font-family:inherit;color:inherit}
 .rem-item .rm-d{font-size:calc(10.1*var(--u));font-weight:500;color:var(--muted);margin-top:calc(2*var(--u))}
 .rem-item .rm-a{font-size:calc(12.5*var(--u));font-weight:700}
 
-/* ---------- chat ---------- */
-#s-chat{display:none;padding-bottom:0;height:100vh;overflow:hidden}
+/* ---------- chat (copied from the standalone ghost chat page, same numbers) ---------- */
+#s-chat{display:none;padding-bottom:0;min-height:0;height:100vh;height:100dvh;overflow:hidden;position:relative}
 #s-chat.on{display:flex;flex-direction:column}
-.thread{flex:1;overflow-y:auto;padding:calc(3.5*var(--u)) calc(21.7*var(--u)) 0;display:flex;flex-direction:column;
-  gap:calc(9.5*var(--u));padding-bottom:calc(190*var(--u))}
-.thread .partner{align-self:center;width:calc(107.4*var(--u));margin-bottom:calc(3*var(--u))}
-.gstage{position:relative;align-self:center;width:calc(160*var(--u));height:calc(160*var(--u));
-  margin-top:calc(-16*var(--u));margin-bottom:calc(-23*var(--u));flex:none}
-.gstage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;
-  background:transparent;transition:opacity .08s linear}
-#gHappy{opacity:0}
-#gBridge,#gBridgeR{display:none;z-index:3}
-
-.msg{max-width:83%;padding:calc(10.7*var(--u)) calc(14.7*var(--u));border-radius:var(--r-card);
-  font-size:calc(12.5*var(--u));font-weight:500;line-height:1.95}
-.msg.bot{align-self:flex-start;background:var(--card);box-shadow:var(--sh-card);border-start-start-radius:var(--r-corner)}
-.msg.me{align-self:flex-end;background:var(--navy);color:var(--on-navy)}
-.msg .plan{display:flex;background:var(--field);border:1px solid var(--note-border);border-radius:var(--r-plan);
+.gh-stage{position:relative;margin:.9rem .4rem 0;flex:none}
+.gh-slot{position:relative;aspect-ratio:347 / 400;width:100%;max-height:40vh;overflow:hidden}
+.gh-scale{position:absolute;inset:0;transform:scale(1.02);transform-origin:50% 8%;
+  transition:transform .5s cubic-bezier(.22,.61,.36,1)}
+.ghostv{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center top;
+  opacity:1;transition:opacity .5s ease;will-change:opacity;mix-blend-mode:multiply;pointer-events:none;background:transparent}
+.ghostv.is-off{opacity:0}
+.ghostv.is-bridge{display:none;z-index:3}
+.gh-slot[data-state="happy"] .gh-scale{transform:scale(1.06)}
+.gh-bubble{position:relative;z-index:2;margin:-4.62rem 1.06rem 0;background:var(--card);border-radius:1.15rem;
+  padding:.7rem 1rem .82rem;box-shadow:0 .4rem 1.25rem rgba(31,41,51,.075)}
+.gh-bubble::before{content:"";position:absolute;top:-.5rem;right:calc(50% - .475rem);width:.95rem;height:.95rem;
+  background:var(--card);transform:rotate(45deg);border-radius:.22rem 0 0 0}
+.gh-label{font-size:.66rem;color:var(--muted);line-height:1.5;margin-bottom:.15rem}
+.gh-text{margin:0;font-size:.94rem;line-height:1.75;font-weight:500}
+.gh-text.soft{color:#5C6875}
+.gh-mid{flex:1;min-height:0;display:flex;flex-direction:column}
+.gh-chat{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:.35rem 1.25rem .1rem;display:flex;flex-direction:column;gap:.5rem}
+.gh-chat .gh-msg{display:flex;flex-direction:column;max-width:84%;min-width:0}
+.gh-chat .gh-msg.gh-from{align-self:flex-start;align-items:flex-start}
+.gh-chat .gh-msg.gh-me{align-self:flex-end;align-items:flex-end}
+.gh-card{border-radius:1.15rem;padding:.6rem .95rem .68rem;font-size:.9rem;line-height:1.72;font-weight:500;
+  white-space:pre-wrap;word-break:break-word;max-width:100%;overflow-wrap:anywhere}
+.gh-from .gh-card{background:var(--card);color:var(--ink);box-shadow:0 .4rem 1.25rem rgba(31,41,51,.075);
+  border-bottom-right-radius:.42rem}
+.gh-me .gh-card{background:var(--navy);color:#fff;box-shadow:0 .4rem 1.25rem rgba(61,90,120,.18);
+  border-bottom-left-radius:.42rem}
+.gh-card.soft{color:#5C6875}
+.gh-me .gh-card.soft{color:#fff}
+.gh-card .code{margin:.5rem 0 .1rem;padding:.6rem .7rem;border-radius:.7rem;background:#0F1720;color:#E9EFF5;
+  overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.7rem;line-height:1.65;
+  direction:ltr;text-align:left;white-space:pre;-webkit-user-select:text;user-select:text}
+.gh-time{font-size:.6rem;color:var(--day,#A6B1BC);margin:.16rem .4rem 0;letter-spacing:.02em}
+.gh-typing{display:flex;align-items:center;gap:.22rem;height:.9rem}
+.gh-typing i{width:.34rem;height:.34rem;border-radius:50%;background:#B7C3CE;display:block;animation:blink 1s ease-in-out infinite}
+.gh-typing i:nth-child(2){animation-delay:.15s}
+.gh-typing i:nth-child(3){animation-delay:.3s}
+@keyframes blink{0%,100%{opacity:.32;transform:translateY(0)}50%{opacity:1;transform:translateY(-2px)}}
+.gh-card .gh-plan{display:flex;background:var(--field);border:1px solid var(--note-border);border-radius:var(--r-plan);
   margin-top:calc(8.7*var(--u));padding:calc(7.8*var(--u)) 0}
-.msg .plan .p-c{flex:1;text-align:center;position:relative}
-.msg .plan .p-c + .p-c::after{content:"";position:absolute;top:0;bottom:0;right:0;width:1px;background:var(--line)}
-.msg .plan .p-n{font-size:calc(12.8*var(--u));font-weight:700;line-height:1.2;letter-spacing:-.01em;color:var(--ink)}
-.msg .plan .p-l{margin-top:calc(3*var(--u));font-size:calc(9*var(--u));font-weight:500;line-height:1.3;color:var(--muted)}
+.gh-card .gh-plan .p-c{flex:1;text-align:center;position:relative}
+.gh-card .gh-plan .p-c + .p-c::after{content:"";position:absolute;top:0;bottom:0;right:0;width:1px;background:var(--line)}
+.gh-card .gh-plan .p-n{font-size:calc(12.8*var(--u));font-weight:700;line-height:1.2;letter-spacing:-.01em;color:var(--ink)}
+.gh-card .gh-plan .p-l{margin-top:calc(3*var(--u));font-size:calc(9*var(--u));font-weight:500;line-height:1.3;color:var(--muted)}
+.gh-card .gh-adv{margin-top:calc(8*var(--u));font-size:calc(12.1*var(--u));font-weight:500;line-height:1.75;color:var(--body-2)}
+.gh-links{display:flex;flex-direction:column;gap:.4rem;margin-top:.6rem}
+.gh-pill{display:flex;align-items:center;gap:.55rem;height:2.2rem;padding:0 .75rem;border-radius:1.1rem;color:#fff;
+  text-decoration:none;font-size:.74rem;font-weight:600;box-shadow:0 .25rem .7rem rgba(31,41,51,.14)}
+.gh-pill svg{width:1rem;height:1rem;flex:none}
+.gh-pill .pill-label{flex:1}
+.gh-pill .pill-go{width:.9rem;height:.9rem;opacity:.8}
+.pill-portfolio{background:var(--navy)}
+.pill-github{background:#1F2933}
+.pill-apps{background:#6B7F94}
+#s-chat.on ~ .fab{display:none}
+.gh-composer{flex:none;display:flex;align-items:center;gap:.5rem;padding:.55rem .9rem calc(.55rem + 79.7*var(--u) + env(safe-area-inset-bottom,0px));
+  background:var(--bg);border-top:1px solid rgba(211,220,228,.7)}
+.gh-composer .gh-input{flex:1;min-width:0;height:2.6rem;border-radius:1.3rem;border:1px solid var(--border,#D3DCE4);
+  background:#fff;padding:0 .95rem;font-family:inherit;font-size:.86rem;color:var(--ink);outline:0}
+.gh-composer .gh-input:focus{border-color:var(--navy-2,#47627F)}
+.gh-composer .gh-mic{flex:none;width:2.6rem;height:2.6rem;border-radius:50%;border:0;background:var(--navy);color:#fff;
+  display:flex;align-items:center;justify-content:center;cursor:pointer}
+.gh-composer .gh-mic svg{width:1.15rem;height:1.15rem}
+.gh-composer .gh-mic .icon-send{display:none}
+.gh-composer .gh-mic.is-send .icon-mic{display:none}
+.gh-composer .gh-mic.is-send .icon-send{display:block}
 
 /* shop debts keep their own colour */
 .card.shop .card-cat,.card.shop .card-p svg{color:var(--brown)}
@@ -435,30 +482,29 @@ input,select{font-family:inherit;color:inherit}
     </div>
   </section>
 
-  <!-- ============ CHAT ============ -->
+  <!-- ============ CHAT (same screen as the standalone ghost chat page) ============ -->
   <section class="screen" id="s-chat">
-    <header class="hdr chat-hdr">
-      <div class="avatar"><img class="ghost" data-g alt=""></div>
-      <div class="hdr-t">
-        <h1 class="hdr-h">الشبح</h1>
-        <p class="hdr-s">بيعرف ديونك</p>
+    <div class="gh-stage" id="stage">
+      <div class="gh-slot" id="slot" data-state="neutral">
+        <div class="gh-scale">
+          <video class="ghostv" id="gNeutral" src="media/ghost-neutral.mp4" autoplay loop muted playsinline preload="auto" disablepictureinpicture></video>
+          <video class="ghostv is-off" id="gHappy" src="media/ghost-happy.mp4" loop muted playsinline preload="auto" disablepictureinpicture></video>
+          <video class="ghostv is-bridge" id="gBridge" src="media/flash-cross-bridge.mp4" muted playsinline preload="auto"></video>
+          <video class="ghostv is-bridge" id="gBridgeR" src="media/flash-cross-bridge-reverse.mp4" muted playsinline preload="auto"></video>
+        </div>
       </div>
-      <div class="hdr-a">
-        <button class="icb" id="chatBell" aria-label="التذكيرات" data-ico="bell"></button>
-        <button class="icb" id="chatGear" aria-label="الإعدادات" data-ico="gear"></button>
-      </div>
-    </header>
-    <div class="thread" id="thread">
-      <div class="gstage" id="gStage">
-        <video id="gNeutral" src="media/ghost-neutral.mp4" muted playsinline autoplay loop preload="auto"></video>
-        <video id="gHappy" src="media/ghost-happy.mp4" muted playsinline preload="auto"></video>
-        <video id="gBridge" src="media/flash-cross-bridge.mp4" muted playsinline preload="auto"></video>
-        <video id="gBridgeR" src="media/flash-cross-bridge-reverse.mp4" muted playsinline preload="auto"></video>
+      <div class="gh-bubble" id="bubble" aria-live="polite">
+        <div class="gh-label" id="bubbleLabel">الشبح</div>
+        <div id="bubbleBody"><p class="gh-text soft">قول لي أي حاجة عن ديونك.</p></div>
       </div>
     </div>
-    <div class="composer">
-      <input id="chatIn" placeholder="اسألني عن ديونك..." autocomplete="off">
-      <button class="send" id="chatSend" aria-label="إرسال" data-ico="send"></button>
+    <div class="gh-mid"><div class="gh-chat" id="thread" aria-live="polite"></div></div>
+    <div class="gh-composer">
+      <input class="gh-input" id="chatIn" type="text" inputmode="text" enterkeyhint="send" autocomplete="off" placeholder="اكتب رسالتك...">
+      <button class="gh-mic" id="chatSend" type="button" aria-label="إرسال">
+        <svg class="icon-mic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="8.6" y="2.4" width="6.8" height="11.4" rx="3.4" fill="currentColor"/><path d="M5.4 11.4a6.6 6.6 0 0 0 13.2 0" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M12 18.2v3.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+        <svg class="icon-send" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.9 11.1 20.1 4.2l-5 15.6-3.2-6-8-2.7Z" fill="currentColor"/></svg>
+      </button>
     </div>
   </section>
 
@@ -927,8 +973,8 @@ document.addEventListener('click',e=>{
   const c=e.target.closest('[data-close]');
   if(c)closeOv(c.dataset.close);
 });
-$('homeBell').onclick=$('listBell').onclick=$('chatBell').onclick=()=>{renderReminders();openOv('ovRem');};
-$('homeGear').onclick=$('listGear').onclick=$('chatGear').onclick=()=>{$('sVlate').value=vlateDays();openOv('ovSet');};
+$('homeBell').onclick=$('listBell').onclick=()=>{renderReminders();openOv('ovRem');};
+$('homeGear').onclick=$('listGear').onclick=()=>{$('sVlate').value=vlateDays();openOv('ovSet');};
 $('fab').onclick=()=>openForm(null);
 
 /* ================= add / edit form ================= */
@@ -1306,7 +1352,7 @@ function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clear
 
 /* ================= chat: the app computes, the ghost chooses ================= */
 let chat = null;
-function loadChat(){ try{ const r=localStorage.getItem(CHAT_KEY); if(r) chat=JSON.parse(r); }catch(e){} }
+function loadChat(){ try{ const r=localStorage.getItem(CHAT_KEY); if(r){ const a=JSON.parse(r); chat=(Array.isArray(a)&&a.length)?a:null; } }catch(e){} }
 function saveChat(){ try{ localStorage.setItem(CHAT_KEY, JSON.stringify((chat||[]).slice(-40))); }catch(e){} }
 
 const fmtI = n => fmt(Math.round(n));
@@ -1466,8 +1512,14 @@ function debtSummary(){
     budget:state.settings.budget||null
   });
 }
+const IDENTITY='انت «الشبح»، الشخصية الكارتونية بتاعة تطبيق «ديوني»، وصاحبه تامر مطوّر بيبني تطبيقات ومواقع. '+
+  'بتتكلم مصري عامي، ودود وخفيف الدم، ومختصر في الكلام العادي. '+
+  'أول سطر في ردك يكون المزاج لوحده بالشكل ده بالظبط: MOOD: neutral أو MOOD: happy، وبعد السطر ده الرد نفسه. '+
+  'happy بس لو الرد إيجابي أو مضحك أو مشجّع، وأي حاجة تانية (زعل، قلق، مفاجأة) تبقى neutral. '+
+  'لو حد سأل مين عملك أو مين المطوّر، الإجابة: المبرمج تامر محمد صالح، المعروف بـ«توم». متخترعش اسم تاني أبدًا. '+
+  'ولو سأل عن لينكاته، قول إن اللينكات تحت في الكارت اللي هيظهرلك.';
 function sysPrompt(){
-  return 'انت «الشبح» جوه تطبيق ديوني لمستخدم مصري. بتتكلم مصري بسيط وقصير.\n'+
+  return IDENTITY+'\n'+
   'قاعدة صارمة: انت مش بتحسب أرقام ولا بتقسم شهور ولا بتكتب أي مبلغ. التطبيق هو اللي بيحسب كل رقم.\n'+
   'ملخص ديون المستخدم على الجهاز (JSON صغير):\n'+debtSummary()+'\n\n'+
   'شكل ردك ثابت، سطر لكل حاجة، وبالترتيب ده:\n'+
@@ -1482,7 +1534,10 @@ function sysPrompt(){
 }
 function parseReply(raw){
   const out={text:'',advice:null,figures:null,strategy:null,budget:null};
-  const lines=String(raw||'').split(/\r?\n/);
+  let body=String(raw||'').trim();
+  const mm=body.match(/^(?:MOOD|mood|المزاج)\s*[:：]\s*(neutral|happy|sad|surprised)\b[ \t]*(?:\r?\n)?/);
+  if(mm){ out.mood=mm[1].toLowerCase(); body=body.slice(mm[0].length).trim(); }
+  const lines=body.split(/\r?\n/);
   const rest=[];
   for(const line of lines){
     const m=line.match(/^\s*(TEXT|FIGURES|ADVICE|STRATEGY|BUDGET)\s*:\s*(.*)$/i);
@@ -1563,20 +1618,50 @@ function ghostNeutralNow(){
   gState = 'neutral'; gBusy = false; gPending = null;
 }
 
-/* ---------- rendering ---------- */
+/* ---------- chat: same screen and rules as the standalone ghost chat page ---------- */
+function clock(ts){
+  const d=new Date(ts||Date.now()); let h=d.getHours(), m=d.getMinutes();
+  const sfx=h<12?'ص':'م'; let h12=h%12; if(h12===0)h12=12;
+  return h12+':'+(m<10?'0'+m:m)+' '+sfx;
+}
+function fmtText(t){
+  let s=esc(String(t==null?'':t).replace(/\[\[?\s*LINKS\s*\]?\]/gi,''));
+  return s.replace(/```([a-zA-Z0-9+#._-]*)\r?\n?([\s\S]*?)```/g,(all,lang,code)=>
+    '<pre class="code"><code>'+code.replace(/\s+$/,'')+'</code></pre>');
+}
+const LINKS=[
+  {cls:'pill-portfolio',label:'البورتفوليو',href:'https://tamer.is-a.dev/',
+   icon:'<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.4" stroke="currentColor" stroke-width="1.7"/><path d="M3.6 12h16.8M12 3.6c2.2 2.3 3.4 5.3 3.4 8.4s-1.2 6.1-3.4 8.4c-2.2-2.3-3.4-5.3-3.4-8.4S9.8 5.9 12 3.6Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'},
+  {cls:'pill-github',label:'جيتهاب',href:'https://github.com/Tomdev920',
+   icon:'<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>'},
+  {cls:'pill-apps',label:'صفحة التطبيقات',href:'https://tomdev920.github.io/tamer-apps/',
+   icon:'<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.4" y="3.4" width="7.2" height="7.2" rx="2.2" fill="currentColor"/><rect x="13.4" y="3.4" width="7.2" height="7.2" rx="2.2" fill="currentColor"/><rect x="3.4" y="13.4" width="7.2" height="7.2" rx="2.2" fill="currentColor"/><rect x="13.4" y="13.4" width="7.2" height="7.2" rx="2.2" fill="currentColor"/></svg>'}
+];
+function linksCard(){
+  return '<div class="gh-links">'+LINKS.map(l=>
+    '<a class="gh-pill '+l.cls+'" href="'+l.href+'" target="_blank" rel="noopener noreferrer">'+l.icon+
+    '<span class="pill-label">'+l.label+'</span>'+
+    '<svg class="pill-go" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8.5 15.5 15.5 8.5M9.6 8.5h5.9v5.9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>'+
+    '</a>').join('')+'</div>';
+}
+function asksForLinks(t){
+  return /(مين\s*(اللي\s*)?(عملك|عملها|عامل|مطور|مبرمج)|مين\s*توم|مين\s*هو\s*توم|لينك|لينكات|روابط|حسابك|بورتفوليو|جيتهاب|github|portfolio)/i.test(String(t||''));
+}
 function bubbleHtml(m){
-  if(m.role==='me') return '<div class="msg me">'+esc(m.text)+'</div>';
+  const who=m.role==='me'?'gh-me':'gh-from';
   let plan='';
   if(m.plan&&m.plan.length){
-    plan='<div class="plan">'+m.plan.map(p=>'<div class="p-c"><div class="p-n">'+esc(p.n)+'</div><div class="p-l">'+esc(p.l)+'</div></div>').join('')+'</div>';
+    plan='<div class="gh-plan">'+m.plan.map(p=>'<div class="p-c"><div class="p-n">'+esc(p.n)+'</div><div class="p-l">'+esc(p.l)+'</div></div>').join('')+'</div>';
   }
-  const adv=m.advice?'<div class="adv">'+esc(m.advice)+'</div>':'';
-  return '<div class="msg bot">'+esc(m.text).replace(/\n/g,'<br>')+plan+adv+'</div>';
+  const adv=m.advice?'<div class="gh-adv">'+esc(m.advice)+'</div>':'';
+  return '<div class="gh-msg '+who+'"><div class="gh-card'+(m.soft?' soft':'')+'">'+
+    fmtText(m.text)+plan+adv+(m.links?linksCard():'')+
+    '</div><div class="gh-time">'+clock(m.ts)+'</div></div>';
 }
 function seedChat(){
   const on=onMeList();
   if(!on.length){
-    return [{role:'bot',text:'لسه مفيش ديون عندي أشوفها. سجّل أول دين وأنا أحسبلك خطة تسديد بالأرقام.'}];
+    return [{role:'bot',text:'لسه مفيش ديون عندي أشوفها. سجّل أول دين وأنا أحسبلك خطة تسديد بالأرقام.',ts:Date.now()-60000}];
   }
   const big=on.slice().sort((a,b)=>b.amount-a.amount)[0];
   const budget=Math.max(100,Math.round(big.amount/6/100)*100);
@@ -1584,41 +1669,62 @@ function seedChat(){
   const extra=budget*2;
   const res=computePlan('smallest',budget,[big],extra);
   return [
-    {role:'me',text:'عندي دين '+fmtI(big.amount)+' ج.م ومش عارف أطّلع نفسي منّه.'},
-    {role:'bot',text:planText(base,false),plan:figuresFor(base,null)},
-    {role:'me',text:'ولو دفعت أكتر الشهر ده؟'},
-    {role:'bot',text:whatIfText(res,base,extra),plan:figuresFor(res,['extra','after','months'],extra)}
+    {role:'me',text:'عندي دين '+fmtI(big.amount)+' ج.م ومش عارف أطّلع نفسي منّه.',ts:Date.now()-120000},
+    {role:'bot',text:planText(base,false),plan:figuresFor(base,null),ts:Date.now()-90000},
+    {role:'me',text:'ولو دفعت أكتر الشهر ده؟',ts:Date.now()-60000},
+    {role:'bot',text:whatIfText(res,base,extra),plan:figuresFor(res,['extra','after','months'],extra),ts:Date.now()-30000}
   ];
 }
 function renderChat(){
   loadChat();
   const th=$('thread');
   if(chat===null){ chat=seedChat(); saveChat(); }
-  th.querySelectorAll('.msg').forEach(n=>n.remove());
-  th.insertAdjacentHTML('beforeend', chat.map(bubbleHtml).join(''));
-  th.scrollTop=th.scrollHeight;
+  let html=chat.map(bubbleHtml).join('');
+  if(busy) html+='<div class="gh-msg gh-from"><div class="gh-card"><span class="gh-typing"><i></i><i></i><i></i></span></div></div>';
+  th.innerHTML=html;
+  requestAnimationFrame(()=>{ th.scrollTop=th.scrollHeight+200; });
+}
+function sayBubble(text,soft){
+  const l=$('bubbleLabel'), b=$('bubbleBody');
+  if(l) l.textContent='الشبح';
+  if(b) b.innerHTML='<p class="gh-text'+(soft?' soft':'')+'">'+esc(text)+'</p>';
+}
+function idleBubble(){
+  const l=$('bubbleLabel'), b=$('bubbleBody');
+  if(l) l.textContent='الشبح';
+  if(b) b.innerHTML='<p class="gh-text soft">قول لي أي حاجة عن ديونك.</p>';
 }
 let busy=false;
+function withTimeout(p,ms){
+  return new Promise((res,rej)=>{ let done=false;
+    const t=setTimeout(()=>{ if(!done){done=true;rej(new Error('timeout'));} },ms);
+    p.then(v=>{ if(!done){done=true;clearTimeout(t);res(v);} },e=>{ if(!done){done=true;clearTimeout(t);rej(e);} });
+  });
+}
 async function sendChat(text){
   text=(text||'').trim(); if(!text||busy) return;
-  chat=chat||[]; chat.push({role:'me',text:text}); saveChat(); renderChat();
+  chat=chat||[];
+  chat.push({role:'me',text:text,ts:Date.now()}); saveChat(); renderChat();
+  ghostTo('neutral'); sayBubble('...',true);
   const it=parseIntent(text);
-  const wantsPlan=/خطة|خطط|أسدد|اسدد|سداد|أبدأ|ابدا|أبدا|قسط|أقسط|اقسط|شهر/.test(it.t);
-  if(it.strategy||it.extra||!wantsPlan){
-    const local=localPlan(text);
-    if(local){ chat.push({role:'bot',text:local.text,plan:local.plan,advice:local.advice}); saveChat(); renderChat(); ghostTo('happy'); return; }
+  const wantsPlan=/خطة|خطط|أسدد|اسدد|سداد|أبدأ|ابدا|أبدا|قسط|أقسط|اقسط|أدفع|ادفع|دفع|شهر/.test(it.t);
+  /* arm 1: only when he named a strategy or a monthly amount - the app computes, no network */
+  const local=(wantsPlan&&(it.strategy||it.extra||it.budget))?localPlan(text):null;
+  if(local){
+    chat.push({role:'bot',text:local.text,plan:local.plan,advice:local.advice,ts:Date.now()});
+    saveChat(); renderChat(); ghostTo('happy'); idleBubble(); return;
   }
-  busy=true;
-  const th=$('thread');
-  const wait=document.createElement('div');
-  wait.className='msg bot'; wait.textContent='...';
-  th.appendChild(wait); th.scrollTop=th.scrollHeight;
+  busy=true; renderChat();
+  const withLinks=asksForLinks(text);
   try{
-    const msgs=[{role:'system',content:sysPrompt()}].concat(chat.slice(-10).map(m=>({role:m.role==='me'?'user':'assistant',content:m.text})));
-    const r=await fetch(PROXY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:msgs})});
-    if(!r.ok) throw new Error('http_'+r.status);
-    const d=await r.json();
-    const parsed=parseReply(String(d.reply||''));
+    const msgs=[{role:'system',content:sysPrompt()}].concat(chat.slice(-12).map(m=>({role:m.role==='me'?'user':'assistant',content:m.text})));
+    const d=await withTimeout((async()=>{
+      const r=await fetch(PROXY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:msgs})});
+      if(!r.ok) throw new Error('http_'+r.status);
+      return r.json();
+    })(),90000);
+    const parsed=parseReply(String((d&&d.reply)||''));
+    if(!parsed.text) throw new Error('empty');
     let plan=null, ask='';
     if(parsed.strategy){
       const targets=pickTargets(targetNums(it));
@@ -1632,24 +1738,23 @@ async function sendChat(text){
         ask='\nقد إيه تقدر تدفع كل شهر؟';
       }
     }
-    chat.push({role:'bot',text:(parsed.text||'مش قادر أرد دلوقتي.')+ask,plan:plan,advice:parsed.advice});
-    ghostTo('happy');
+    chat.push({role:'bot',text:parsed.text+ask,plan:plan,advice:parsed.advice,links:withLinks,ts:Date.now()});
+    saveChat(); renderChat(); ghostTo('happy'); idleBubble();
   }catch(e){
-    const targets=pickTargets(targetNums(it));
-    const budget=it.budget||state.settings.budget||0;
-    if(targets.length&&budget){
-      const res=computePlan(state.settings.strategy||'smallest',budget,targets,0);
-      chat.push({role:'bot',text:'الشبح مش متاح دلوقتي، بس حسبتلك الخطة على الجهاز. '+planText(res,false),
-                 plan:figuresFor(res,null)});
-    }else{
-      chat.push({role:'bot',text:'مش قادر أوصل للشبح دلوقتي. جرّب تاني كمان شوية.'});
-    }
+    chat.push({role:'bot',text:'مش قادر أوصل للرد دلوقتي. جرّب تاني كمان شوية.',soft:true,ts:Date.now()});
+    saveChat(); renderChat(); ghostTo('neutral'); idleBubble();
+    if(window.console) console.warn('chat failed:',e&&e.message);
   }
   busy=false; saveChat(); renderChat();
 }
-$('chatIn').addEventListener('input',()=>{ if(gState==='happy') ghostTo('neutral'); });
-$('chatSend').onclick=()=>{const v=$('chatIn').value;$('chatIn').value='';sendChat(v);};
-$('chatIn').addEventListener('keydown',e=>{if(e.key==='Enter'){const v=e.target.value;e.target.value='';sendChat(v);}});
+$('chatIn').addEventListener('input',e=>{
+  const has=!!e.target.value.trim();
+  $('chatSend').classList.toggle('is-send',has);
+  if(gState==='happy') ghostTo('neutral');
+  if(!has) idleBubble();
+});
+$('chatSend').onclick=()=>{const v=$('chatIn').value;$('chatIn').value='';$('chatSend').classList.remove('is-send');sendChat(v);};
+$('chatIn').addEventListener('keydown',e=>{if(e.key==='Enter'){const v=e.target.value;e.target.value='';$('chatSend').classList.remove('is-send');sendChat(v);}});
 $('q').addEventListener('input',e=>{query=e.target.value;renderAll();});
 
 /* ================= init ================= */
