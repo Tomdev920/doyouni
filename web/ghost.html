@@ -100,6 +100,9 @@ input,select{font-family:inherit;color:inherit}
 /* ---------- empty stage ---------- */
 .stage{display:flex;justify-content:center;margin-top:calc(-3.5*var(--u))}
 .stage .ghost{width:calc(201*var(--u))}
+/* home ghost: the neutral loop, same size and blend as the old still */
+.stage .ghost-v{width:calc(201*var(--u));height:auto;display:block;mix-blend-mode:multiply;pointer-events:none;filter:brightness(1.06) contrast(1.02);background:transparent}
+
 .under{margin:calc(-41.6*var(--u)) calc(23.4*var(--u)) 0}
 .hint{width:calc(302*var(--u));margin:auto auto calc(54*var(--u));text-align:center;
   font-size:calc(10.4*var(--u));font-weight:500;line-height:1.95;color:var(--muted)}
@@ -489,7 +492,7 @@ input,select{font-family:inherit;color:inherit}
     </header>
     <div id="homeTop">
       <div class="stage">
-        <img class="ghost" data-g alt="">
+        <video class="ghost ghost-v" id="homeGhost" src="media/ghost-neutral.mp4" autoplay loop muted playsinline preload="auto" disablepictureinpicture></video>
       </div>
       <div class="bub under">
         <span class="bub-l">الشبح</span>
