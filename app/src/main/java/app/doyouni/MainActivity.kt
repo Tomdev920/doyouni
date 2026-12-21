@@ -29,12 +29,13 @@ class MainActivity : Activity() {
     companion object { const val RC_NOTIF = 11; const val RC_EXPORT = 12; const val RC_IMPORT = 13; const val RC_CONTACTS_PERM = 14; const val RC_PICK = 15 }
 
     lateinit var ui: Ui
-    private var state: JSONObject = Dm.newState()
+    var state: JSONObject = Dm.newState()
     private var curTab = "home"; private var curFilter = "toMe"; private var curSearch = ""; private var curDetail: String? = null
     private lateinit var root: FrameLayout
     private lateinit var scroll: ScrollView
     private lateinit var main: LinearLayout
     private lateinit var navBar: FrameLayout
+    private lateinit var chatHost: FrameLayout
     private lateinit var toastView: TextView
     private lateinit var statsHolder: LinearLayout
     private var bellBadge: TextView? = null
@@ -42,8 +43,12 @@ class MainActivity : Activity() {
     private var pendingExportJson: String? = null
     private var onPicked: ((String, String) -> Unit)? = null
     private var remSheet: Sheet? = null
-    private val wide get() = ui.widthDp >= 700
-    private val cols get() = if (ui.widthDp >= 1000) 3 else if (ui.widthDp >= 700) 2 else 1
+    val wideUi get() = ui.widthDp >= 700
+    val colsUi get() = if (ui.widthDp >= 1000) 3 else if (ui.widthDp >= 700) 2 else 1
+    private val wide get() = wideUi
+    private val cols get() = colsUi
+    private val comms by lazy { Comms(this) }
+    private var chatScreen: ChatScreen? = null
     private val debts get() = Dm.list(state.optJSONArray("debts"))
     private fun find(id: String?) = debts.firstOrNull { it.optString("id") == id }
     private val vl get() = Dm.vlDays(state)
@@ -76,15 +81,17 @@ class MainActivity : Activity() {
             }
         }
     }
-    override fun onResume() { super.onResume(); Reminders.fireDue(this); renderBell(); if (remSheet?.dlg?.isShowing == true) { remSheet?.dlg?.dismiss(); openBell() } }
+    override fun onResume() { super.onResume(); Reminders.fireDue(this); renderBell(); if (remSheet?.dlg?.isShowing == true) { remSheet?.dlg?.dismiss(); openBell() }; if (curTab == "chat") chatScreen?.onResume() else { try { homeMp?.start() } catch (e: Exception) {} } }
+    override fun onPause() { super.onPause(); chatScreen?.onPause(); try { homeMp?.pause() } catch (e: Exception) {} }
+    override fun onDestroy() { super.onDestroy(); chatScreen?.release() }
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); buildShell(); render() }
     override fun onBackPressed() {
         when (curTab) { "detail" -> show("list"); "list" -> show("home"); else -> finish() }
     }
 
     // ---------------- state ----------------
-    private fun save() { Store.save(this, state.toString()); Reminders.reschedule(this) }
-    private fun toast(m: String) {
+    fun save() { Store.save(this, state.toString()); Reminders.reschedule(this) }
+    fun toast(m: String) {
         toastView.text = m; toastView.visibility = View.VISIBLE
         toastView.animate().cancel(); toastView.alpha = 0f; toastView.translationY = ui.dp(-20).toFloat()
         toastView.animate().alpha(1f).translationY(0f).setDuration(250).withEndAction {
@@ -105,6 +112,13 @@ class MainActivity : Activity() {
         col.addView(main, ui.lp(h = WRAP))
         scroll.addView(col, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER_HORIZONTAL))
         root.addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
+        chatHost = FrameLayout(this).apply { visibility = View.GONE }
+        root.addView(chatHost, FrameLayout.LayoutParams(MATCH, MATCH))
+        chatScreen?.let { cs ->
+            chatHost.addView(cs.view, FrameLayout.LayoutParams(MATCH, MATCH))
+            chatHost.visibility = if (curTab == "chat") View.VISIBLE else View.GONE
+            scroll.visibility = if (curTab == "chat") View.GONE else View.VISIBLE
+        }
         navBar = FrameLayout(this).apply { clipChildren = false; clipToPadding = false }
         root.addView(navBar, FrameLayout.LayoutParams(if (wide) min(ui.dp(560), resources.displayMetrics.widthPixels) else MATCH, ui.dp(108), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { if (wide) bottomMargin = ui.dp(14) })
         toastView = ui.tv("", 13f, 800, C.white).apply { background = ui.shape(C.navy, 99f); setPadding(ui.dp(22), ui.dp(11), ui.dp(22), ui.dp(11)); visibility = View.GONE; elevation = ui.dp(8).toFloat(); gravity = Gravity.CENTER }
@@ -114,43 +128,44 @@ class MainActivity : Activity() {
 
     private fun buildHeader(): View {
         val h = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false
-            background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(C.navy, C.navy2)).apply {
-                val r = ui.dp(if (wide) 32 else 26).toFloat(); cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, r, r, r, r) }
-            if (wide) setPadding(ui.dp(32), ui.dp(22), ui.dp(32), ui.dp(0)) else if (ui.widthDp <= 360) setPadding(ui.dp(12), ui.dp(14), ui.dp(12), ui.dp(0)) else setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(0)) }
+            setBackgroundColor(C.bg)
+            setPadding(ui.u(21.7), ui.u(19.9), ui.u(21.7), 0) }
         val row = ui.hbox().apply { clipChildren = false }
         val brand = ui.hbox()
-        brand.addView(ui.tv("د", 22f, 900, C.white).apply { gravity = Gravity.CENTER; background = ui.shape(C.coral, 14f); elevation = ui.dp(3).toFloat() }, LinearLayout.LayoutParams(ui.dp(42), ui.dp(42)).apply { marginEnd = ui.dp(10) })
         val bt = ui.vbox()
-        bt.addView(ui.tv("ديوني", if (wide) 22f else 19f, 800, C.white))
-        if (ui.widthDp > 360) bt.addView(ui.tv("فلوسك، ليك وعليك، في مكان واحد", if (wide) 12.5f else 11f, 600, 0xFFC9CEDE.toInt()))
+        bt.addView(ui.tv("ديوني", 16.5f, 700, C.ink))
+        bt.addView(ui.tv("فلوسك، ليك وعليك، في مكان واحد.", 10.4f, 500, C.muted), ui.lp(t = 2))
         brand.addView(bt)
         row.addView(brand, LinearLayout.LayoutParams(0, WRAP, 1f))
         val gear = iconBtn("gear"); ui.click(gear, 0.9f) { openSettings() }
         val bellFrame = FrameLayout(this).apply { clipChildren = false; clipToPadding = false }
         val bell = iconBtn("bell"); ui.click(bell, 0.9f) { openBell() }
-        bellFrame.addView(bell, FrameLayout.LayoutParams(ui.dp(40), ui.dp(40)))
-        bellBadge = ui.tv("0", 11f, 800, C.white).apply { gravity = Gravity.CENTER; background = ui.shape(C.coral, 9f, C.navy2, 2f); minWidth = ui.dp(18); minHeight = ui.dp(18); setPadding(ui.dp(4), 0, ui.dp(4), 0); visibility = View.GONE }
-        bellFrame.addView(bellBadge, FrameLayout.LayoutParams(WRAP, ui.dp(18), Gravity.TOP or Gravity.LEFT).apply { topMargin = -ui.dp(4); leftMargin = -ui.dp(4) })
-        row.addView(gear, LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)))
-        row.addView(bellFrame, LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)).apply { marginStart = ui.dp(8) })
+        bellFrame.addView(bell, FrameLayout.LayoutParams(ui.u(41.6), ui.u(41.6)))
+        bellBadge = ui.tv("0", 10f, 800, C.white).apply { gravity = Gravity.CENTER; background = ui.shape(C.coral, 9f, C.bg, 2f); minWidth = ui.u(18); minHeight = ui.u(18); setPadding(ui.u(4), 0, ui.u(4), 0); visibility = View.GONE }
+        bellFrame.addView(bellBadge, FrameLayout.LayoutParams(WRAP, ui.u(18), Gravity.TOP or Gravity.LEFT).apply { topMargin = -ui.u(4); leftMargin = -ui.u(4) })
+        row.addView(bellFrame, LinearLayout.LayoutParams(ui.u(41.6), ui.u(41.6)))
+        row.addView(gear, LinearLayout.LayoutParams(ui.u(41.6), ui.u(41.6)).apply { marginStart = ui.u(10) })
         h.addView(row, ui.lp())
         statsHolder = ui.vbox()
-        h.addView(statsHolder, ui.lp(t = 12, b = -36))
+        h.addView(statsHolder, ui.lp(t = ui.u(12)))
         return h
     }
     private fun iconBtn(name: String): FrameLayout = FrameLayout(this).apply {
-        background = ui.shape(0x1AFFFFFF, 13f)
-        val i = ui.icon(name, 20, C.white)
-        addView(i, FrameLayout.LayoutParams(ui.dp(20), ui.dp(20), Gravity.CENTER))
+        background = ui.shape(C.white, 99f)
+        elevation = ui.dp(3).toFloat()
+        val i = ui.icon(name, 17.3f, C.navy)
+        addView(i, FrameLayout.LayoutParams(ui.u(17.3), ui.u(17.3), Gravity.CENTER))
     }
 
     private fun updateNav() {
         navBar.removeAllViews()
+        if (curTab == "chat") { navBar.visibility = View.GONE; return }
+        navBar.visibility = View.VISIBLE
         fun tab(name: String, label: String, icon: String): View = ui.vbox().apply {
             gravity = Gravity.CENTER_HORIZONTAL
             val col = if (curTab == name) C.navy else C.muted
-            addView(ui.icon(icon, 23, col), LinearLayout.LayoutParams(ui.dp(23), ui.dp(23)))
-            addView(ui.tv(label, 11f, 800, col).apply { gravity = Gravity.CENTER }, ui.lp(t = 3))
+            addView(ui.icon(icon, 17.3f, col), LinearLayout.LayoutParams(ui.u(17.3), ui.u(17.3)))
+            addView(ui.tv(label, 10.1f, 700, col).apply { gravity = Gravity.CENTER }, ui.lp(t = 4.2))
             minimumWidth = ui.dp(if (ui.widthDp <= 360) 52 else 64)
             ui.click(this, 0.95f) { show(name) }
         }
@@ -159,25 +174,71 @@ class MainActivity : Activity() {
             val hp = if (wide) 40 else if (ui.widthDp <= 360) 12 else 30
             setPadding(ui.dp(hp), ui.dp(10), ui.dp(hp), ui.dp(12)) }
         bar.addView(tab("home", "الرئيسية", "home"), LinearLayout.LayoutParams(0, WRAP, 1f))
-        bar.addView(View(this), LinearLayout.LayoutParams(ui.dp(82), 1))
         bar.addView(tab("list", "الديون", "list"), LinearLayout.LayoutParams(0, WRAP, 1f))
-        navBar.addView(bar, FrameLayout.LayoutParams(MATCH, ui.dp(64), Gravity.BOTTOM))
-        val fab = FrameLayout(this).apply { background = ui.shape(C.coral, 20f); elevation = ui.dp(3).toFloat(); contentDescription = "إضافة دين"
-            addView(ui.icon("plus", 26, C.white), FrameLayout.LayoutParams(ui.dp(26), ui.dp(26), Gravity.CENTER)) }
-        ui.click(fab, 0.88f) { openDebtForm(null) }
-        val ring = FrameLayout(this).apply { background = ui.shape(C.white, 26f); setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6)); clipChildren = false; elevation = ui.dp(10).toFloat() }
-        ring.addView(fab, FrameLayout.LayoutParams(ui.dp(58), ui.dp(58)))
-        navBar.addView(ring, FrameLayout.LayoutParams(ui.dp(70), ui.dp(70), Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        bar.addView(ghostTab("chat", "الشبح"), LinearLayout.LayoutParams(0, WRAP, 1f))
+        bar.setPadding(ui.u(93.6), ui.u(12), ui.u(21.7), ui.u(12))
+        navBar.addView(bar, FrameLayout.LayoutParams(MATCH, ui.u(79.7), Gravity.BOTTOM))
+        val fab = FrameLayout(this).apply { background = ui.shape(C.navy, 99f); elevation = ui.dp(6).toFloat(); contentDescription = "إضافة دين"
+            addView(ui.icon("plus", 20.8f, C.white), FrameLayout.LayoutParams(ui.u(20.8), ui.u(20.8), Gravity.CENTER)) }
+        ui.click(fab, 0.88f) { openAddChooser() }
+        val ring = FrameLayout(this).apply { background = ui.shape(C.white, 99f); setPadding(ui.u(5.2), ui.u(5.2), ui.u(5.2), ui.u(5.2)); clipChildren = false; elevation = ui.dp(8).toFloat() }
+        ring.addView(fab, FrameLayout.LayoutParams(ui.u(53.7), ui.u(53.7)))
+        ring.visibility = if (curTab == "chat") View.GONE else View.VISIBLE
+        fabRing = ring
+        root.addView(ring, FrameLayout.LayoutParams(ui.u(64.6), ui.u(64.6), Gravity.BOTTOM or Gravity.END).apply { bottomMargin = ui.u(45.1); marginEnd = ui.u(19.9) })
     }
 
-    private fun show(tab: String) { curTab = tab; render(); scroll.scrollTo(0, 0) }
+    /** The dock's chat tab: a 26u white chip holding the ghost, exactly like the web's .gchip. */
+    private fun ghostTab(name: String, label: String): View {
+        val on = curTab == name
+        val chip = FrameLayout(this).apply {
+            background = ui.shape(C.white, 99f); elevation = ui.dp(2).toFloat()
+            clipToOutline = true
+            addView(ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ghost_tab); scaleType = ImageView.ScaleType.CENTER_CROP
+            }, FrameLayout.LayoutParams(MATCH, MATCH))
+        }
+        val col = ui.vbox().apply {
+            gravity = Gravity.CENTER; isClickable = true
+            addView(chip, LinearLayout.LayoutParams(ui.u(26), ui.u(26)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            addView(ui.tv(label, 10.1f, if (on) 700 else 500, if (on) C.navy else C.muted).apply { gravity = Gravity.CENTER }, ui.lp(t = 4.2))
+        }
+        ui.click(col, 0.95f) { show(name) }
+        return col
+    }
+
+    private fun openAddChooser() {
+        val s = Sheet(); s.title("إضافة")
+        s.add(ui.tv("تحب تسجّل إيه؟", 13f, 700, C.muted), ui.lp(b = 14))
+        s.row(ui.btn("دين", "navy", "list") { s.dismiss(); openDebtForm(null) },
+              ui.btn("التزام", "green", "clock") { s.dismiss(); comms.form() }, top = 0, bottom = 10)
+        s.row(ui.btn("إلغاء", "ghost") { s.dismiss() })
+        s.show()
+    }
+
+    private fun show(tab: String) {
+        curTab = tab
+        if (tab == "chat") {
+            if (chatScreen == null) {
+                chatScreen = ChatScreen(this)
+                chatHost.addView(chatScreen!!.view, FrameLayout.LayoutParams(MATCH, MATCH))
+            }
+            chatHost.visibility = View.VISIBLE; scroll.visibility = View.GONE; fabRing?.visibility = View.GONE
+            chatScreen?.onResume(); render(); return
+        }
+        chatHost.visibility = View.GONE; scroll.visibility = View.VISIBLE; fabRing?.visibility = View.VISIBLE
+        render(); scroll.scrollTo(0, 0)
+    }
     private fun renderBell() {
         val n = Dm.reminders(state).size
         bellBadge?.visibility = if (n == 0) View.GONE else View.VISIBLE
         bellBadge?.text = n.toString()
     }
-    private fun render() {
+    fun showHomeFromChat() { show("home") }
+
+    fun render() {
         main.removeAllViews(); listBody = null
+        if (curTab == "chat") { updateNav(); renderBell(); return }
         when (curTab) { "home" -> renderHome(); "list" -> renderList(); "detail" -> renderDetail() }
         updateNav(); renderBell()
     }
@@ -196,65 +257,223 @@ class MainActivity : Activity() {
     private fun prioChip(d: JSONObject): View? = when (Dm.prio(d)) { 2 -> ui.chip("أولوية عالية", C.coralBg, C.coralD, "fire"); 1 -> ui.chip("مهمة", C.amberBg, C.amberText, "star"); else -> null }
     private fun initial(d: JSONObject) = d.optString("person").trim().firstOrNull()?.toString() ?: "؟"
 
+    /** The web's debt card, measured off its CSS: .card / .card-top / .card-nm / .card-amt / .card-chips / .pbar */
     private fun debtCard(d: JSONObject): View {
-        val rem = Dm.remaining(d); val tot = Dm.total(d); val paid = tot - rem; val pct = if (tot > 0) Math.min(100.0, paid / tot * 100).toFloat() else 0f
+        val rem = Dm.remaining(d); val tot = Dm.total(d); val paid = tot - rem
+        val pct = if (tot > 0) Math.min(100.0, paid / tot * 100).toFloat() else 0f
         val toMe = d.optString("direction") == "toMe"
-        val dir = if (toMe) "لي" else "عليّ"
         val vlc = Dm.isVeryLate(state, d)
-        val c = ui.card().apply { layoutParams = ui.lp(b = if (vlc) 8 else 10); if (vlc) setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8)) }
-        if (vlc) c.background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(C.white, 0xFFFFF6F7.toInt())).apply { cornerRadius = ui.dp(16).toFloat(); setStroke(ui.dp(2), C.coral) }
-        val row = ui.hbox()
-        val hasPhone = d.optString("phone").isNotEmpty()
-        val bw = if (vlc) 34 else 40; val bh = if (vlc) 26 else 34; val bg = if (vlc) 4 else 6; val bis = if (vlc) 14 else 17
-        fun callBtn(icon: String, bgCol: Int, kind: String): FrameLayout {
-            val b = FrameLayout(this).apply { background = ui.shape(if (hasPhone) bgCol else 0xFFDFE2EE.toInt(), if (vlc) 9f else 12f); addView(ui.icon(icon, bis, if (hasPhone) C.white else C.muted), FrameLayout.LayoutParams(ui.dp(bis), ui.dp(bis), Gravity.CENTER)) }
-            ui.click(b, 0.9f) { cardCall(d, kind) }
-            return b
+        val shop = Dm.isShop(d)
+        val c = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ui.shape(C.white, 19.9f)
+            elevation = ui.dp(4).toFloat()
+            setPadding(ui.u(14.7), ui.u(14.7), ui.u(14.7), ui.u(14.7))
+            isClickable = true
         }
-        val callCol = ui.vbox()
-        callCol.addView(callBtn("wa", C.green, "wa"), LinearLayout.LayoutParams(ui.dp(bw), ui.dp(bh)))
-        callCol.addView(callBtn("phone", C.navy, "ph"), LinearLayout.LayoutParams(ui.dp(bw), ui.dp(bh)).apply { topMargin = ui.dp(bg) })
-        val info = ui.vbox()
-        val nameRow = ui.hbox()
-        nameRow.addView(ui.icon("cat_" + Dm.catId(d), 16, if (Dm.isShop(d)) C.brown else C.navy2), LinearLayout.LayoutParams(ui.dp(16), ui.dp(16)).apply { marginEnd = ui.dp(5) })
-        nameRow.addView(ui.tv(d.optString("person"), if (vlc) 14f else 15f, 800).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        if (Dm.catId(d) != "person") nameRow.addView(ui.chip(Dm.catLabel(Dm.catId(d)), if (Dm.isShop(d)) C.brownBg else C.lav, if (Dm.isShop(d)) C.brown else C.muted), LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ui.dp(6) })
-        info.addView(nameRow)
-        val fl = Flow(this, ui.dp(6)); fl.addView(statusChip(d)); prioChip(d)?.let { fl.addView(it) }
-        info.addView(fl, ui.lp(t = if (vlc) 2 else 4))
-        val amt = ui.vbox().apply { gravity = Gravity.START }
-        amt.addView(ui.tv(ui.sp(Dm.fmt(rem), "ج.م", if (vlc) 11 else 10, if (!toMe) C.coralD else C.muted), if (vlc) (if (toMe) 20f else 23f) else 15f, 900, if (!toMe) C.coralD else C.navy).apply { gravity = Gravity.START; background = ui.shape(if (toMe) C.lav else C.coralBg, 12f); setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5)) })
-        amt.addView(ui.tv("$dir · من ${Dm.fmt(tot)}", 11f, 700, C.muted).apply { gravity = Gravity.START }, ui.lp(t = 2))
-        row.addView(amt, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = ui.dp(12) })
-        row.addView(info, LinearLayout.LayoutParams(0, WRAP, 1f))
-        row.addView(callCol, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ui.dp(if (vlc) 10 else 12) })
-        c.addView(row, ui.lp())
-        if (!Dm.settled(d)) c.addView(Pbar(this, pct, if (toMe) C.green else C.gold), ui.lp(h = ui.dp(if (vlc) 4 else 6), t = if (vlc) 6 else 10))
-        ui.click(c, 0.98f) { curDetail = d.optString("id"); show("detail") }
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
+        val nm = ui.vbox()
+        val nameRow = ui.hbox().apply { gravity = Gravity.CENTER_VERTICAL }
+        nameRow.addView(ui.icon("cat_" + Dm.catId(d), 17.3f, if (shop) C.brown else C.navy2),
+            LinearLayout.LayoutParams(ui.u(17.3), ui.u(17.3)).apply { marginEnd = ui.u(6.9) })
+        nameRow.addView(ui.tv(d.optString("person"), 13.5f, 600, C.ink).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END },
+            LinearLayout.LayoutParams(0, WRAP, 1f))
+        nm.addView(nameRow)
+        nm.addView(ui.tv(Dm.catLabel(Dm.catId(d)) + " · " + (if (toMe) "ليك" else "عليك"), 10.1f, 500, if (shop) C.brown else C.muted),
+            ui.lp(t = 2, l = 23.9))
+        top.addView(nm, LinearLayout.LayoutParams(0, WRAP, 1f))
+        val amt = ui.vbox().apply { gravity = Gravity.LEFT }
+        val amountTxt = Dm.fmt(rem)
+        amt.addView(ui.tv(ui.sp(amountTxt, "ج.م", 9, C.muted), 15.6f, 700, if (vlc) C.coralD else C.ink))
+        amt.addView(ui.tv((if (toMe) "ليّ" else "عليّا") + " · من " + Dm.fmt(tot), 10.1f, 500, C.muted), ui.lp(t = 3))
+        top.addView(amt, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ui.u(10) })
+        if (d.optString("phone").isNotEmpty()) {
+            val acts = ui.hbox().apply { gravity = Gravity.CENTER_VERTICAL; layoutParams = ui.lp(l = 6.9) }
+            fun cbtn(icon: String, bg: Int, fg: Int, kind: String): View {
+                val b = FrameLayout(this).apply {
+                    background = ui.shape(bg, 10.4f)
+                    addView(ui.icon(icon, 15f, fg), FrameLayout.LayoutParams(ui.u(15), ui.u(15), Gravity.CENTER))
+                }
+                ui.click(b, 0.9f) { cardCall(d, kind) }
+                return b
+            }
+            acts.addView(cbtn("wa", C.greenBg, C.greenD, "wa"), LinearLayout.LayoutParams(ui.u(30.3), ui.u(30.3)).apply { marginEnd = ui.u(6.9) })
+            acts.addView(cbtn("phone", 0xFFE2E5F6.toInt(), C.navy2, "ph"), LinearLayout.LayoutParams(ui.u(30.3), ui.u(30.3)))
+            top.addView(acts)
+        }
+        c.addView(top)
+        val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        chips.addView(cardChip(d), ui.lp(l = 5.5))
+        when (Dm.prio(d)) {
+            2 -> chips.addView(chipV("أولوية عالية", C.lav, C.navy, "fire"), ui.lp(l = 5.5))
+            1 -> chips.addView(chipV("مهمة", C.soft, C.body2, "star"), ui.lp(l = 5.5))
+        }
+        c.addView(chips, ui.lp(t = 9.5))
+        if (!Dm.settled(d)) {
+            val track = FrameLayout(this).apply { background = ui.shape(C.field, 3f) }
+            val fill = View(this).apply { background = ui.shape(if (toMe) 0xFFC0392B.toInt() else C.navy2, 3f) }
+            track.addView(fill, FrameLayout.LayoutParams(0, MATCH).apply { })
+            c.addView(track, LinearLayout.LayoutParams(MATCH, ui.u(5.2)).apply { topMargin = ui.u(10.4) })
+            track.post {
+                val lp = fill.layoutParams as FrameLayout.LayoutParams
+                lp.width = Math.max(ui.u(5.2).toInt(), (track.width * pct / 100f).toInt()); fill.layoutParams = lp
+            }
+        }
+        ui.click(c, 0.99f) { curDetail = d.optString("id"); show("detail") }
         return c
     }
 
-    private fun stat(icon: String, bg: Int, fg: Int, v: CharSequence, label: String): View = ui.card().apply {
-        setPadding(ui.dp(if (wide) 18 else if (ui.widthDp <= 360) 11 else 14), ui.dp(if (wide) 18 else 14), ui.dp(if (wide) 18 else 14), ui.dp(if (wide) 18 else 14))
-        elevation = ui.dp(2).toFloat()
-        val ic = FrameLayout(context).apply { background = ui.shape(bg, 11f); addView(ui.icon(icon, 18, fg), FrameLayout.LayoutParams(ui.dp(18), ui.dp(18), Gravity.CENTER)) }
-        addView(ic, ui.lp(w = ui.dp(34), h = ui.dp(34), b = 8))
-        addView(ui.tv(v, if (wide) 21f else if (ui.widthDp <= 360) 15f else 17f, 900))
-        addView(ui.tv(label, 12f, 700, C.muted), ui.lp(t = 2))
+    /** .chip exactly: 24.2u tall, 8.7u padding, 12.1u radius, 10.1u/600 text, 11.5u icon. */
+    private fun chipV(text: String, bg: Int, fg: Int, icon: String? = null): View = ui.hbox().apply {
+        background = ui.shape(bg, 12.1f)
+        setPadding(ui.u(8.7), 0, ui.u(8.7), 0)
+        minimumHeight = ui.u(24.2)
+        gravity = Gravity.CENTER
+        if (icon != null) addView(ui.icon(icon, 11.5f, fg), LinearLayout.LayoutParams(ui.u(11.5), ui.u(11.5)).apply { marginEnd = ui.u(4) })
+        addView(ui.tv(text, 10.1f, 600, fg))
     }
 
-    // ---------------- home ----------------
+    /** The web's chips: .chip with late / soon / done colours. */
+    private fun cardChip(d: JSONObject): View {
+        val st = Dm.status(d)
+        return when (st) {
+            "done" -> chipV("مسدد", C.soft, C.muted, "check")
+            "late" -> {
+                val dd = -Dm.diffDays(Dm.due(d))
+                val t = if (dd == 1) "متأخر يوم" else if (dd == 2) "متأخر يومين" else if (dd <= 10) "متأخر $dd أيام" else "متأخر $dd يوم"
+                chipV(t, 0xFFFBEDEA.toInt(), 0xFFC0392B.toInt())
+            }
+            "soon" -> {
+                val dd = Dm.diffDays(Dm.due(d))
+                chipV(if (dd == 0) "مستحق النهارده" else "باقي " + Dm.dayWord(dd), C.lav, C.navy)
+            }
+            else -> chipV(if (Dm.due(d).isNotEmpty()) Dm.fmtDate(Dm.due(d)) else "من غير موعد", C.soft, C.body2)
+        }
+    }
+
+    // ---------------- home pieces ----------------
     private val secClosed = HashSet<String>()
-    private fun collapsible(sec: LinearLayout, key: String, title: String, n: Int, icon: String, color: Int, body: View) {
-        val tt = android.text.SpannableString("$title ($n)").apply { val st = title.length + 1; setSpan(android.text.style.ForegroundColorSpan(C.navy), st, length, 0); setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), st, length, 0) }
+    private var fabRing: View? = null
+    private var homeMp: android.media.MediaPlayer? = null
+    private var listMp: android.media.MediaPlayer? = null
+    private var homeTex: TextureView? = null
+
+    /** A collapsible section: the web's .sec-h with its 19u chevron, rotated when folded. */
+    private fun collapsible(sec: LinearLayout, key: String, title: String, n: Int, icon: String, color: Int, body: View, sub: String? = null) {
+        val tt = android.text.SpannableString("$title ($n)").apply {
+            val st = title.length + 1
+            setSpan(android.text.style.ForegroundColorSpan(C.navy), st, length, 0)
+            setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), st, length, 0)
+        }
         val head = ui.secH(tt, icon, color)
-        val chev = ui.tv(if (secClosed.contains(key)) "‹" else "⌄", 18f, 900, C.muted)
-        head.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)); head.addView(chev)
-        head.minimumHeight = ui.dp(40)
+        if (sub != null) head.addView(ui.tv(sub, 10.2f, 500, C.coralD), ui.lp(l = 7))
+        val chev = ui.icon("chev", 19f, C.muted).apply { rotation = if (secClosed.contains(key)) 90f else 0f }
+        head.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        head.addView(chev, LinearLayout.LayoutParams(ui.u(19), ui.u(19)))
+        head.minimumHeight = ui.u(34)
         body.visibility = if (secClosed.contains(key)) View.GONE else View.VISIBLE
-        ui.click(head, 0.99f) { if (secClosed.remove(key)) { body.visibility = View.VISIBLE; chev.text = "⌄" } else { secClosed.add(key); body.visibility = View.GONE; chev.text = "‹" } }
+        ui.click(head, 0.99f) {
+            if (secClosed.remove(key)) { body.visibility = View.VISIBLE; chev.animate().rotation(0f).setDuration(150).start() }
+            else { secClosed.add(key); body.visibility = View.GONE; chev.animate().rotation(90f).setDuration(150).start() }
+        }
         sec.addView(head); sec.addView(body)
     }
+
+    /** Home: the ghost with its bubble, 274u of video lifted 23u over the stage, bubble at 193.4u. */
+    private fun homeGhost(hasDebts: Boolean, late: Int): View {
+        val wrap = FrameLayout(this).apply { clipChildren = false }
+        val tv = TextureView(this)
+        homeTex = tv
+        tv.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
+                try {
+                    try { homeMp?.release() } catch (e: Exception) {}
+                    val afd = assets.openFd("ghost/ghost-neutral.mp4")
+                    val mp = android.media.MediaPlayer()
+                    mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length); afd.close()
+                    mp.isLooping = true; mp.setVolume(0f, 0f)
+                    mp.setSurface(android.view.Surface(st)); mp.prepare(); mp.start()
+                    homeMp = mp
+                } catch (e: Exception) {}
+            }
+            override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) {}
+            override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean {
+                try { homeMp?.release() } catch (e: Exception) {}; homeMp = null; return true
+            }
+            override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) {}
+        }
+        wrap.addView(tv, FrameLayout.LayoutParams(ui.u(274), ui.u(274), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = ui.u(-23) })
+        val bub = ui.vbox().apply {
+            background = ui.shape(C.white, 19.9f); elevation = ui.dp(3).toFloat()
+            setPadding(ui.u(17.3), ui.u(12.1), ui.u(17.3), ui.u(14.2))
+            addView(ui.tv("الشبح", 10.7f, 500, C.muted))
+            val txt = when {
+                !hasDebts -> "لسه مفيش ديون متسجلة."
+                late > 0 -> "عندك $late ديون متأخرة. تحب نرتبها؟"
+                else -> "كل حاجة تحت السيطرة، ولو حبيت خطة سداد اسألني."
+            }
+            addView(ui.tv(txt, 14.2f, 600, C.ink).apply { setLineSpacing(0f, 1.85f) }, ui.lp(t = 3.5))
+            if (!hasDebts) addView(ui.tv("اضغط + وسجّل أول دين، ليك أو عليك.", 13.2f, 500, C.body2).apply { setLineSpacing(0f, 1.85f) })
+        }
+        wrap.addView(bub, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP).apply { topMargin = ui.u(193.4); marginStart = ui.u(23.4); marginEnd = ui.u(23.4) })
+        ui.click(bub, 0.98f) { show("chat") }
+        return wrap
+    }
+
+    /** The web's .strip: three cells in one white card, ليّ / عليّا / ديون المحل. */
+    private fun homeStrip(toMe: Double, onMe: Double, shopSum: Double): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = ui.shape(C.white, 19.9f); elevation = ui.dp(2).toFloat()
+            setPadding(ui.u(6), ui.u(13.9), ui.u(6), ui.u(13.9))
+        }
+        fun cell(v: String, l: String, first: Boolean) {
+            if (!first) card.addView(View(this).apply { setBackgroundColor(C.line) },
+                LinearLayout.LayoutParams(ui.u(1), MATCH).apply { topMargin = ui.u(4); bottomMargin = ui.u(4) })
+            card.addView(ui.vbox().apply {
+                gravity = Gravity.CENTER
+                addView(ui.tv(ui.sp(v, "ج.م", 10, C.muted), 16.5f, 700, C.ink).apply { gravity = Gravity.CENTER })
+                addView(ui.tv(l, 10.1f, 500, C.muted).apply { gravity = Gravity.CENTER }, ui.lp(t = 5.2))
+            }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        }
+        cell(Dm.fmt(toMe), "ليّ", true)
+        cell(Dm.fmt(onMe), "عليّا", false)
+        cell(Dm.fmt(shopSum), "ديون المحل", false)
+        return card
+    }
+
+    /** The filter pills, الكل first, the web's .pill geometry. */
+    private fun pillsRow(): View {
+        val defs = listOf("all" to "الكل", "toMe" to "ليّ", "onMe" to "عليّا", "vlate" to "متأخرة جدًا", "shop" to "المحل", "com" to "الالتزامات")
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val sv = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
+        val views = HashMap<String, TextView>()
+        fun style() {
+            for ((k, v) in views) {
+                val on = k == curFilter
+                v.background = ui.shape(if (on) C.navy else C.white, 29.2f, C.border, 1f)
+                v.setTextColor(if (on) C.white else C.ink)
+            }
+        }
+        for ((k, t) in defs) {
+            val p = ui.tv(t, 11.6f, 700, C.ink).apply {
+                gravity = Gravity.CENTER; setPadding(ui.u(14), 0, ui.u(14), 0); minimumHeight = ui.u(33.8)
+                background = ui.shape(C.white, 29.2f, C.border, 1f)
+            }
+            ui.click(p, 0.95f) { curFilter = k; style(); render() }
+            views[k] = p
+            row.addView(p, LinearLayout.LayoutParams(WRAP, ui.u(33.8)).apply { marginEnd = ui.u(7) })
+        }
+        style()
+        return sv
+    }
+
+    /** The web's .cards box: 16u above the first card and 21.7u on each side, cards 9.5u apart. */
+    private fun cardsBody(list: List<JSONObject>): View =
+        ui.grid(list.map { debtCard(it) }, cols, gap = 10, rowGap = 10).apply {
+            setPadding(ui.u(21.7), ui.u(16), ui.u(21.7), 0)
+        }
+
     private fun renderHome() {
         val act = debts.filter { !Dm.settled(it) }
         val toMe = act.filter { it.optString("direction") == "toMe" && !Dm.isShop(it) }.sumOf { Dm.remaining(it) }
@@ -266,59 +485,93 @@ class MainActivity : Activity() {
         val shopAll = debts.filter { Dm.isShop(it) }
         val shop = shopAll.filter { !Dm.settled(it) }
         val shopSum = shop.sumOf { Dm.remaining(it) }
-        val stats = listOf(
-            stat("arrow_up", C.greenBg, C.green, ui.sp(Dm.fmt(toMe), "ج.م", 11, C.muted), "فلوس ليك عند الناس"),
-            stat("arrow_down", C.coralBg, C.coralD, ui.sp(Dm.fmt(onMe), "ج.م", 11, C.muted), "فلوس عليك للناس"),
-            )
-        val sc = 2
-        statsHolder.removeAllViews(); statsHolder.addView(ui.grid(stats, sc, if (wide) 16 else 12).apply { elevation = ui.dp(3).toFloat() }, ui.lp().apply { marginStart = ui.dp(2); marginEnd = ui.dp(2) })
-        main.addView(stat("cat_mobile", C.brownBg, C.brown, ui.sp(Dm.fmt(shopSum), "ج.م", 11, C.muted), "ديون المحل"), ui.lp(t = 12).apply { marginStart = ui.dp(2); marginEnd = ui.dp(2) })
-        if (vlate.isNotEmpty()) {
+        statsHolder.removeAllViews()
+        main.addView(homeGhost(debts.isNotEmpty(), late.size), LinearLayout.LayoutParams(MATCH, ui.u(290)).apply { topMargin = ui.u(-12) })
+        main.addView(homeStrip(toMe, onMe, shopSum), ui.lp().apply { marginStart = ui.u(21.7); marginEnd = ui.u(21.7); topMargin = ui.u(18.2) })
+        main.addView(pillsRow(), ui.lp(t = ui.u(18.2)).apply { marginStart = ui.u(21.7); marginEnd = ui.u(21.7) })
+        comms.renderHomeSection(main)
+        val onlyCom = curFilter == "com"
+        if (!onlyCom && vlate.isNotEmpty()) {
             val sec = ui.vbox().apply { background = ui.shape(C.coralBg, 22f); setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(2)) }
-            collapsible(sec, "vl", "الديون المتأخرة جدًا", vlate.size, "alert", C.coralD, ui.grid(vlate.sortedWith(byPrio).map { debtCard(it) }, cols))
-            main.addView(sec, ui.lp(t = 22))
+            collapsible(sec, "vl", "الديون المتأخرة جدًا", vlate.size, "alert", C.coralD, cardsBody(vlate.sortedWith(byPrio)), sub = "متأخر — محتاج متابعة")
+            main.addView(sec, ui.lp(t = 16).apply { marginStart = ui.u(5.7); marginEnd = ui.u(5.7) })
         }
-        if (shopAll.isNotEmpty()) {
+        if (!onlyCom && soon.isNotEmpty()) {
+            val sec = ui.vbox().apply { background = ui.shape(C.amberBg, 22f); setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(2)) }
+            collapsible(sec, "soon", "يقترب موعد سدادها", soon.size, "cal", 0xFFB7791F.toInt(), cardsBody(soon.sortedBy { Dm.diffDays(Dm.due(it)) }))
+            main.addView(sec, ui.lp(t = 16).apply { marginStart = ui.u(5.7); marginEnd = ui.u(5.7) })
+        }
+        val plain = act.filter { !Dm.isVeryLate(state, it) && Dm.status(it) != "soon" && !Dm.isShop(it) }.sortedWith(byPrio)
+        if (!onlyCom && plain.isNotEmpty()) main.addView(cardsBody(plain), ui.lp(t = 16).apply { marginStart = ui.u(5.7); marginEnd = ui.u(5.7) })
+        if (!onlyCom && shopAll.isNotEmpty()) {
             val sec = ui.vbox().apply { background = ui.shape(C.brownBg, 22f); setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(2)) }
-            collapsible(sec, "shop", "ديون المحل", shop.size, "cat_mobile", C.brown, ui.grid(shopAll.sortedWith(byPrio).map { debtCard(it) }, cols))
-            main.addView(sec, ui.lp(t = 22))
+            collapsible(sec, "shop", "ديون المحل", shop.size, "cat_mobile", C.brown, cardsBody(shopAll.sortedWith(byPrio)))
+            main.addView(sec, ui.lp(t = 16).apply { marginStart = ui.u(5.7); marginEnd = ui.u(5.7) })
         }
-        if (late2.isNotEmpty()) {
-            val sec = ui.vbox(); sec.addView(ui.secH("متأخر — محتاج متابعة", "clock"))
-            sec.addView(ui.grid(late2.sortedWith(byPrio).map { debtCard(it) }, cols)); main.addView(sec, ui.lp(t = 22))
-        }
-        if (soon.isNotEmpty()) {
-            val sec = ui.vbox().apply { background = ui.shape(0xFFFFF2CC.toInt(), 22f); setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(2)) }
-            collapsible(sec, "soon", "يقترب موعد سدادها", soon.size, "cal", 0xFFB7791F.toInt(), ui.grid(soon.sortedBy { Dm.diffDays(Dm.due(it)) }.map { debtCard(it) }, cols)); main.addView(sec, ui.lp(t = 22))
-        }
-        if (debts.isEmpty()) main.addView(ui.empty("hand", "لسه مفيش ديون متسجلة.\nاضغط + وسجّل أول دين، ليك أو عليك."), ui.lp(t = 22))
-        else if (vlate.isEmpty() && late2.isEmpty() && soon.isEmpty() && shopAll.isEmpty()) main.addView(ui.empty("relax", "مفيش ديون متأخرة أو قريبة السداد، كل حاجة تحت السيطرة.\nتقدر تضيف دين جديد من زرار + أو تراجع كل الديون من صفحة الديون."), ui.lp(t = 22))
+        val hint = if (onlyCom) "مفيش التزامات متسجلة. اضغط + واختار «التزام» وسجّل واحد."
+                   else "تقدر تضيف دين جديد من زرار + أو تراجع كل الديون من صفحة الديون."
+        main.addView(ui.tv(hint, 10.4f, 500, C.muted).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.95f) },
+            LinearLayout.LayoutParams(ui.u(302), WRAP).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = ui.u(18); bottomMargin = ui.u(54) })
     }
 
     // ---------------- list ----------------
     private fun renderList() {
-        val sr = ui.hbox().apply { background = ui.shape(C.white, 16f); elevation = ui.dp(2).toFloat(); setPadding(ui.dp(14), ui.dp(11), ui.dp(14), ui.dp(11)) }
-        sr.addView(ui.icon("search", 18, C.muted), LinearLayout.LayoutParams(ui.dp(18), ui.dp(18)).apply { marginEnd = ui.dp(8) })
-        val et = EditText(this).apply { hint = "دوّر باسم الشخص..."; setHintTextColor(C.muted); background = null; setPadding(0, 0, 0, 0); typeface = ui.face(600); setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(C.navy); includeFontPadding = false; setSingleLine(true); setText(curSearch); textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.START
+        val sr = ui.hbox().apply { background = ui.shape(C.white, 18.2f); elevation = ui.dp(2).toFloat(); setPadding(ui.u(15.6), 0, ui.u(15.6), 0); minimumHeight = ui.u(49.4) }
+        sr.addView(ui.icon("search", 17.3f, C.muted), LinearLayout.LayoutParams(ui.u(17.3), ui.u(17.3)).apply { marginEnd = ui.u(9.5) })
+        val et = EditText(this).apply { hint = "دوّر باسم الشخص..."; setHintTextColor(C.muted); background = null; setPadding(0, 0, 0, 0); typeface = ui.face(600); setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, ui.usp(13.5f))
+            setTextColor(C.ink); includeFontPadding = false; setSingleLine(true); setText(curSearch); textDirection = View.TEXT_DIRECTION_RTL; gravity = Gravity.START
             addTextChangedListener(object : TextWatcher { override fun afterTextChanged(s: Editable?) { curSearch = s.toString().trim(); fillList() }
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} }) }
         sr.addView(et, LinearLayout.LayoutParams(0, WRAP, 1f))
-        main.addView(sr, LinearLayout.LayoutParams(if (ui.widthDp >= 1000) ui.dp(520) else MATCH, WRAP).apply { bottomMargin = ui.dp(12) })
+        main.addView(sr, LinearLayout.LayoutParams(if (ui.widthDp >= 1000) ui.dp(520) else MATCH, ui.u(49.4)).apply { topMargin = ui.u(19.1); marginStart = ui.u(21.7); marginEnd = ui.u(21.7) })
         val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val defs = listOf("toMe" to "لي", "onMe" to "عليّ", "shop" to "ديون المحل")
+        val defs = listOf("all" to "الكل", "toMe" to "ليّ", "onMe" to "عليّا", "vlate" to "متأخرة جدًا", "shop" to "المحل")
         val views = HashMap<String, TextView>()
-        fun style() { for ((k, v) in views) { val on = k == curFilter; v.background = ui.shape(if (on) C.navy else C.white, 99f); v.setTextColor(if (on) C.white else C.muted) } }
+        fun style() { for ((k, v) in views) { val on = k == curFilter; v.background = ui.shape(if (on) C.navy else C.white, 29.2f, C.border, 1f); v.setTextColor(if (on) C.white else C.ink) } }
         for ((k, t) in defs) {
-            val v = ui.tv(t, 12.5f, 800, C.muted).apply { setPadding(ui.dp(15), ui.dp(8), ui.dp(15), ui.dp(8)); elevation = ui.dp(1).toFloat(); maxLines = 1 }
+            val v = ui.tv(t, 11.4f, 500, C.ink).apply { gravity = Gravity.CENTER; minimumHeight = ui.u(33.8); setPadding(ui.u(13.5), 0, ui.u(13.5), 0); elevation = ui.dp(1).toFloat(); maxLines = 1 }
             views[k] = v; ui.click(v, 0.96f) { curFilter = k; style(); fillList() }
-            chips.addView(v, ui.lp(w = WRAP).apply { marginEnd = ui.dp(8) })
+            chips.addView(v, LinearLayout.LayoutParams(WRAP, ui.u(33.8)).apply { marginEnd = ui.u(6.9) })
         }
         style()
-        val hs = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; clipToPadding = false; setPadding(0, ui.dp(2), 0, ui.dp(10)); addView(chips) }
+        val hs = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; clipToPadding = false; setPadding(ui.u(21.7), ui.u(18.2), ui.u(21.7), ui.u(10)); addView(chips) }
         main.addView(hs, ui.lp())
         listBody = ui.vbox(); main.addView(listBody, ui.lp()); fillList()
     }
+    private fun listEmptyBubble(): View {
+        val wrap = FrameLayout(this).apply { clipChildren = false }
+        val box = SquareBox(this)
+        val tv = TextureView(this)
+        tv.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
+                try { listMp?.setSurface(android.view.Surface(st)) } catch (e: Exception) {}
+            }
+            override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) {}
+            override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture) = true
+            override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) {}
+        }
+        box.addView(tv, FrameLayout.LayoutParams(MATCH, MATCH))
+        try {
+            if (listMp == null) {
+                val afd = assets.openFd("ghost/ghost-neutral.mp4")
+                val mp = android.media.MediaPlayer()
+                mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length); afd.close()
+                mp.isLooping = true; mp.setVolume(0f, 0f); mp.prepare(); mp.start()
+                listMp = mp
+            }
+        } catch (e: Exception) {}
+        wrap.addView(box, FrameLayout.LayoutParams(ui.u(274), ui.u(274), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = -ui.u(23) })
+        val bub = ui.vbox().apply {
+            background = ui.shape(C.white, 19.9f); elevation = ui.dp(3).toFloat()
+            setPadding(ui.u(17.3), ui.u(12.5), ui.u(17.3), ui.u(13.9))
+            addView(ui.tv("الشبح", 10.7f, 500, C.muted))
+            addView(ui.tv("مفيش نتائج مطابقة.", 14.2f, 700, C.ink).apply { setLineSpacing(0f, 1.85f) }, ui.lp(t = 3.5))
+            addView(ui.tv("جرّب اسم تاني أو غيّر الفلتر.", 13.2f, 500, C.body2).apply { setLineSpacing(0f, 1.85f) })
+        }
+        wrap.addView(bub, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP).apply { topMargin = ui.u(193.4); marginStart = ui.u(23.4); marginEnd = ui.u(23.4) })
+        return wrap.apply { layoutParams = LinearLayout.LayoutParams(MATCH, ui.u(290)) }
+    }
+
     private fun fillList() {
         val lb = listBody ?: return
         lb.removeAllViews()
@@ -326,6 +579,7 @@ class MainActivity : Activity() {
         list = when (curFilter) {
             "toMe" -> list.filter { it.optString("direction") == "toMe" && !Dm.isShop(it) && !Dm.settled(it) }
             "onMe" -> list.filter { it.optString("direction") == "onMe" && !Dm.isShop(it) && !Dm.settled(it) }
+            "vlate" -> list.filter { Dm.isVeryLate(state, it) }
             "shop" -> list.filter { Dm.isShop(it) }
             else -> list
         }
@@ -339,7 +593,7 @@ class MainActivity : Activity() {
             if (da.isNotEmpty() && db.isNotEmpty() && da != db) return@Comparator if (da < db) -1 else 1
             val ca = a.optString("createdAt"); val cb = b.optString("createdAt")
             if (ca == cb) 0 else if (cb < ca) -1 else 1 })
-        if (list.isEmpty()) lb.addView(ui.empty("search", "مفيش نتائج مطابقة."))
+        if (list.isEmpty()) lb.addView(listEmptyBubble())
         else if (curFilter == "shop") {
             val sec = ui.vbox().apply { background = ui.shape(C.brownBg, 22f); setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(2)) }
             collapsible(sec, "shoplist", "ديون المحل", list.count { !Dm.settled(it) }, "cat_mobile", C.brown, ui.grid(list.map { debtCard(it) }, cols))
@@ -731,6 +985,12 @@ class MainActivity : Activity() {
     }
 
     // ---- contact (call / whatsapp) ----
+    private fun waText(dg: String, d: JSONObject): String {
+        val url = Dm.waUrl(dg, d)
+        val i = url.indexOf("text=")
+        return if (i < 0) "" else android.net.Uri.decode(url.substring(i + 5))
+    }
+
     private fun openContact() {
         val d = find(curDetail) ?: return
         val phone = d.optString("phone"); if (phone.isEmpty()) return
@@ -738,19 +998,50 @@ class MainActivity : Activity() {
         if (dg.length < 7 || dg.length > 15) { toast("رقم التليفون مش صالح"); return }
         val s = Sheet(); s.title("تواصل")
         s.add(ui.note("${d.optString("person")} — $phone"), ui.lp(b = 14))
-        s.row(ui.btn("مكالمة تليفون", "navy", "phone") { s.dismiss(); openLink(Intent(Intent.ACTION_DIAL, Uri.parse("tel:+$dg"))) }, bottom = 10, top = 0)
-        s.row(ui.btn("محادثة واتساب", "green", "wa") { s.dismiss(); openLink(Intent(Intent.ACTION_VIEW, Uri.parse(Dm.waUrl(dg, d)))) }, bottom = 10, top = 0)
+        s.row(ui.btn("مكالمة تليفون", "navy", "phone") { s.dismiss(); openDial(dg) }, bottom = 10, top = 0)
+        s.row(ui.btn("محادثة واتساب", "green", "wa") { s.dismiss(); openWhatsApp(dg, waText(dg, d)) }, bottom = 10, top = 0)
         s.row(ui.btn("إلغاء", "ghost") { s.dismiss() })
         s.show()
     }
-    private fun openLink(i: Intent) { try { startActivity(i) } catch (e: Exception) { toast("مفيش تطبيق يفتح الرابط ده") } }
+    private fun openLink(i: Intent): Boolean {
+        try { startActivity(i); return true } catch (e: Exception) {}
+        try { val a2 = Intent(i); a2.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(a2); return true } catch (e: Exception) {}
+        return false
+    }
+    private fun copyLink(url: String, what: String) {
+        try {
+            val cb = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cb.setPrimaryClip(android.content.ClipData.newPlainText(what, url))
+        } catch (e: Exception) {}
+        toast("مفيش تطبيق يفتحه — نسخت الرابط: $url")
+    }
+    /** WhatsApp: the wa.me link, then the app scheme, then a copy of the link. Never a dead tap. */
+    private fun openWhatsApp(dg: String, text: String) {
+        val enc = android.net.Uri.encode(text)
+        val tries = listOf(
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/$dg" + if (text.isNotEmpty()) "?text=$enc" else "")),
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("whatsapp://send?phone=$dg" + if (text.isNotEmpty()) "&text=$enc" else "")),
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://api.whatsapp.com/send?phone=$dg" + if (text.isNotEmpty()) "&text=$enc" else ""))
+        )
+        for (i in tries) if (openLink(i)) return
+        copyLink("https://wa.me/$dg", "واتساب")
+    }
+    /** Call: the dialer with the number filled in, then any dialer that takes a view intent, then a copy. */
+    private fun openDial(dg: String) {
+        val tries = listOf(
+            Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:+$dg")),
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("tel:+$dg")),
+            Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:$dg"))
+        )
+        for (i in tries) if (openLink(i)) return
+        copyLink("+$dg", "رقم التليفون")
+    }
     private fun cardCall(d: JSONObject, kind: String) {
         val phone = d.optString("phone")
         if (phone.isEmpty()) { toast("مفيش رقم محفوظ للشخص ده"); return }
         val dg = Dm.phoneDigits(phone)
         if (dg.length < 7 || dg.length > 15) { toast("رقم التليفون مش صالح"); return }
-        if (kind == "wa") openLink(Intent(Intent.ACTION_VIEW, Uri.parse(Dm.waUrl(dg, d))))
-        else openLink(Intent(Intent.ACTION_DIAL, Uri.parse("tel:+$dg")))
+        if (kind == "wa") openWhatsApp(dg, waText(dg, d)) else openDial(dg)
     }
 
     // ---- reminders / notifications ----
@@ -838,6 +1129,7 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, r: IntArray) {
         super.onRequestPermissionsResult(rc, p, r)
         if (rc == RC_NOTIF) { Reminders.fireDue(this); if (remSheet?.dlg?.isShowing == true) { remSheet?.dlg?.dismiss(); openBell() } }
+        chatScreen?.onPermissionResult(rc, r.isNotEmpty() && r[0] == PackageManager.PERMISSION_GRANTED)
         if (rc == RC_CONTACTS_PERM) {
             if (r.isNotEmpty() && r[0] == PackageManager.PERMISSION_GRANTED) launchPicker()
             else toast("محتاج إذن جهات الاتصال عشان تختار رقم. تقدر تكتب الرقم بإيدك")

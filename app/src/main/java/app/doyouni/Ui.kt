@@ -16,16 +16,20 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 object C {
-    const val navy = 0xFF1A1F3F.toInt(); const val navy2 = 0xFF2A3055.toInt()
-    const val lav = 0xFFE2E5F6.toInt(); const val lav2 = 0xFFD9DCF0.toInt()
+    // Colours are the web build's own tokens (design tokens file, section 2), not approximations.
+    const val navy = 0xFF3D5A78.toInt(); const val navy2 = 0xFF47627F.toInt()
+    const val lav = 0xFFEDF2F7.toInt(); const val lav2 = 0xFFD9E0E7.toInt()
     const val coral = 0xFFFF5D6C.toInt(); const val coralD = 0xFFE94A59.toInt()
-    const val gold = 0xFFFFC65C.toInt(); const val muted = 0xFF8A90A6.toInt()
-    const val bg = 0xFFEEF0F6.toInt(); const val green = 0xFF2FB57C.toInt(); const val amber = 0xFFF5A524.toInt()
+    const val gold = 0xFFFFC65C.toInt(); const val muted = 0xFF93A0AC.toInt()
+    const val bg = 0xFFF0F4F8.toInt(); const val green = 0xFF2FB57C.toInt(); const val amber = 0xFFF5A524.toInt()
     const val white = 0xFFFFFFFF.toInt()
     const val greenBg = 0xFFE4F7EE.toInt(); const val greenD = 0xFF1E8F60.toInt()
     const val coralBg = 0xFFFFE9EB.toInt(); const val amberBg = 0xFFFFF2CC.toInt()
     const val brown = 0xFF6B4226.toInt(); const val brownBg = 0xFFF5E9DE.toInt()
     const val amberText = 0xFFB97A0A.toInt(); const val noteText = 0xFF8A6200.toInt()
+    const val ink = 0xFF1F2933.toInt(); const val body2 = 0xFF5C6875.toInt()
+    const val line = 0xFFD9E0E7.toInt(); const val border = 0xFFD3DCE4.toInt()
+    const val field = 0xFFF7FAFD.toInt(); const val soft = 0xFFF4F7FA.toInt()
 }
 
 const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
@@ -77,7 +81,7 @@ class Pbar(ctx: Context, private val pct: Float, private val fill: Int) : View(c
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat(); val r = h / 2
-        p.color = C.lav; c.drawRoundRect(0f, 0f, w, h, r, r, p)
+        p.color = 0xFFE1E8EF.toInt(); c.drawRoundRect(0f, 0f, w, h, r, r, p)
         val fw = w * pct / 100f
         if (fw > 0) {
             p.color = fill
@@ -113,11 +117,16 @@ class Toggle(ctx: Context, private val ui: Ui, var on: Boolean, private val cb: 
 class Ui(val ctx: Context) {
     val dens = ctx.resources.displayMetrics.density
     val widthDp: Int get() = ctx.resources.configuration.screenWidthDp
-    fun dp(v: Number) = (v.toFloat() * dens).roundToInt()
+    private val uBase: Int get() = Math.min(widthDp, 430)
+    fun dp(v: Number) = (v.toFloat() * uBase / 390f * dens).roundToInt()
+    /** The web build's --u: 1u is 1px on a 390 wide screen and scales with the width. */
+    fun u(v: Number): Int = (v.toFloat() * uBase / 390f * dens).roundToInt()
+    /** The same unit for text: an sp value that is N px tall on a 390 wide screen. */
+    fun usp(v: Number): Float = v.toFloat() * uBase / 390f
     private val faces = HashMap<Int, Typeface>()
     fun face(w: Int): Typeface = faces.getOrPut(w) {
         try {
-            Typeface.Builder(ctx.assets, "Cairo.ttf").setFontVariationSettings("'wght' $w").build()
+            Typeface.Builder(ctx.assets, "Alexandria.ttf").setFontVariationSettings("'wght' " + Math.max(100, Math.min(900, w))).build()
                 ?: Typeface.create(Typeface.DEFAULT, if (w >= 700) Typeface.BOLD else Typeface.NORMAL)
         } catch (e: Throwable) { Typeface.create(Typeface.DEFAULT, if (w >= 700) Typeface.BOLD else Typeface.NORMAL) }
     }
@@ -130,7 +139,7 @@ class Ui(val ctx: Context) {
     }
 
     fun tv(t: CharSequence, size: Float = 14f, w: Int = 600, color: Int = C.navy): TextView = TextView(ctx).apply {
-        text = t; setTextSize(TypedValue.COMPLEX_UNIT_SP, size); typeface = face(w); setTextColor(color)
+        text = t; setTextSize(TypedValue.COMPLEX_UNIT_SP, usp(size)); typeface = face(w); setTextColor(color)
         includeFontPadding = false; setLineSpacing(0f, 1.25f)
         textDirection = View.TEXT_DIRECTION_RTL
     }
@@ -203,7 +212,7 @@ class Ui(val ctx: Context) {
     }
     fun edit(hint: String = "", type: Int = android.text.InputType.TYPE_CLASS_TEXT, multiline: Boolean = false): EditText = EditText(ctx).apply {
         this.hint = hint; setHintTextColor(C.muted); inputType = type or (if (multiline) android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); typeface = face(600); setTextColor(C.navy)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, usp(14f)); typeface = face(600); setTextColor(C.ink)
         background = inputBg(); setPadding(dp(14), dp(12), dp(14), dp(12))
         includeFontPadding = false; gravity = if (multiline) Gravity.TOP or Gravity.START else Gravity.CENTER_VERTICAL or Gravity.START
         textDirection = View.TEXT_DIRECTION_RTL
@@ -237,17 +246,19 @@ class Ui(val ctx: Context) {
         addView(icon(icon, 44, C.muted), LinearLayout.LayoutParams(dp(44), dp(44)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(10) })
         addView(tv(text, 14f, 700, C.muted).apply { gravity = Gravity.CENTER; setLineSpacing(0f, 1.55f) })
     }
-    fun grid(items: List<View>, cols: Int, gap: Int = 12): LinearLayout = vbox().apply {
+    fun grid(items: List<View>, cols: Int, gap: Int = 12, rowGap: Int = 10): LinearLayout = vbox().apply {
         var i = 0
         while (i < items.size) {
-            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
             for (k in 0 until cols) {
                 if (i + k < items.size) {
                     val v = items[i + k]
-                    row.addView(v, LinearLayout.LayoutParams(0, WRAP, 1f).apply { if (k > 0) marginStart = dp(gap) })
+                    // keep the card's own shape, only give it the row's width; the row owns the vertical gap
+                    v.layoutParams = LinearLayout.LayoutParams(0, WRAP, 1f).apply { if (k > 0) marginStart = dp(gap) }
+                    row.addView(v)
                 } else row.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f).apply { if (k > 0) marginStart = dp(gap) })
             }
-            addView(row, lp())
+            addView(row, lp(b = rowGap))
             i += cols
         }
     }
