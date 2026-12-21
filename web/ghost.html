@@ -105,6 +105,10 @@ input,select{font-family:inherit;color:inherit}
 .card{background:var(--card);border-radius:var(--r-card);box-shadow:var(--sh-card);padding:calc(14.7*var(--u));position:relative}
 .card-top{display:flex;align-items:flex-start;gap:calc(10*var(--u))}
 .card-nm{flex:1;min-width:0}
+
+.sec-h{display:flex;align-items:baseline;gap:calc(7*var(--u));padding:calc(14*var(--u)) 0 calc(2*var(--u));
+  font-size:calc(12.4*var(--u));font-weight:700;color:var(--ink)}
+.sec-h .sec-s{font-size:calc(10.2*var(--u));font-weight:500;color:var(--coral-d)}
 .card-nm{min-width:0;flex:1}
 .card-p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .card-p svg{flex:none}
@@ -315,14 +319,15 @@ input,select{font-family:inherit;color:inherit}
 .perm-s{margin:calc(6*var(--u)) auto calc(16*var(--u));max-width:calc(250*var(--u));font-size:calc(11.6*var(--u));
   font-weight:500;color:var(--body-2);line-height:1.7}
 .pgroup{padding:calc(11*var(--u)) 0 calc(3*var(--u));font-size:calc(10.9*var(--u));font-weight:700;color:var(--muted)}
+#pkList{flex:1;min-width:0}
 .pitem{display:flex;align-items:center;gap:calc(10*var(--u));width:100%;text-align:start;padding:calc(9.5*var(--u)) 0;
   border-bottom:1px solid var(--note-border);background:none;border-inline:0;border-top:0}
 .pitem .pav{width:calc(34*var(--u));height:calc(34*var(--u));border-radius:50%;background:var(--soft);color:var(--navy-2);
   display:flex;align-items:center;justify-content:center;font-size:calc(12.4*var(--u));font-weight:700;flex:none}
 .pitem .pn{flex:1;min-width:0;font-size:calc(12.8*var(--u));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pitem .pp{font-size:calc(11*var(--u));font-weight:500;color:var(--muted);direction:ltr;flex:none}
-.prail{position:absolute;inset-inline-end:calc(2*var(--u));top:calc(185*var(--u));display:flex;flex-direction:column;
-  gap:calc(1*var(--u));z-index:6;background:rgba(255,255,255,.82);border-radius:calc(9*var(--u));padding:calc(3*var(--u)) 0}
+.pwrap{display:flex;gap:calc(6*var(--u));align-items:flex-start}
+.prail{position:static;flex:none;width:calc(20*var(--u));display:flex;flex-direction:column;align-items:center;gap:calc(2*var(--u));padding-top:calc(6*var(--u));z-index:1;background:none}
 .prail button{width:calc(18*var(--u));height:calc(16*var(--u));font-size:calc(9.4*var(--u));font-weight:700;
   color:var(--navy-2);display:flex;align-items:center;justify-content:center;background:none;border:0}
 .det-line{display:flex;justify-content:space-between;gap:calc(10*var(--u));font-size:calc(11.6*var(--u));font-weight:500;
@@ -675,9 +680,8 @@ input,select{font-family:inherit;color:inherit}
           <p class="perm-s">عشان تختار رقم من دفتر تليفونك بدل ما تكتبه بإيدك.</p>
           <button class="btn-pri" id="pkAllow" type="button">اسمح بالوصول</button>
         </div>
-        <div id="pkList" class="hidden"></div>
+        <div class="pwrap"><div id="pkList" class="hidden"></div><div id="pkRail" class="prail hidden"></div></div>
       </div>
-      <div id="pkRail" class="prail hidden"></div>
     </div>
   </div>
 
@@ -864,8 +868,8 @@ function renderHome(){
       bt.textContent='أقرب موعد سداد: '+soon.person+'.';
       bs.textContent='فاضل '+dayWordAr(diffDays(soon.dueDate))+' · '+fmt(remaining(soon))+' ج.م';
     }else{
-      bt.textContent='عندك '+act.length+' دين مفتوح.';
-      bs.textContent='من غير مواعيد سداد محددة.';
+      bt.textContent='مفيش ديون متأخرة أو قريبة السداد، كل حاجة تحت السيطرة.';
+      bs.textContent='تقدر تضيف دين جديد من زرار + أو تراجع كل الديون من صفحة الديون.';
     }
   }
   const list=applyFilter(state.debts.slice().sort((a,b)=>{
@@ -873,7 +877,24 @@ function renderHome(){
     const da=a.dueDate?diffDays(a.dueDate):9e9, db=b.dueDate?diffDays(b.dueDate):9e9;
     return da-db;
   }));
-  renderCards($('homeCards'),none?[]:list,null);
+  const host=$('homeCards');
+  if(none){ host.innerHTML=''; }
+  else{
+    const late=list.filter(isVeryLate);
+    const soon=list.filter(d=>!isVeryLate(d)&&status(d)==='soon');
+    const rest=list.filter(d=>!isVeryLate(d)&&status(d)!=='soon');
+    let html='';
+    if(late.length){
+      html+='<div class="sec-h">الديون المتأخرة جدًا<span class="sec-s">متأخر — محتاج متابعة</span></div>';
+      html+=late.map(cardHtml).join('');
+    }
+    if(soon.length){
+      html+='<div class="sec-h">يقترب موعد سدادها</div>';
+      html+=soon.map(cardHtml).join('');
+    }
+    if(rest.length) html+=rest.map(cardHtml).join('');
+    host.innerHTML=html;
+  }
   renderPills($('homePills'));
 }
 function renderList(){
