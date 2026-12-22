@@ -50,7 +50,10 @@ jobs:
         run: |
           mkdir -p apk
           if [ "${{ inputs.build_from_source }}" = "true" ]; then
-            sdkmanager --install "build-tools;34.0.0" "platforms;android-35" > /dev/null
+            # PATH from the AVD step does not carry over: find sdkmanager again here
+          TOOLS=$(dirname "$(find "$ANDROID_HOME" -name sdkmanager -type f | head -1)")
+          export PATH="$TOOLS:$ANDROID_HOME/build-tools/34.0.0:$ANDROID_HOME/platform-tools:$PATH"
+          sdkmanager --install "build-tools;34.0.0" "platforms;android-35" > /dev/null
             curl -sSLo /tmp/kotlinc.zip https://github.com/JetBrains/kotlin/releases/download/v1.9.24/kotlin-compiler-1.9.24.zip
             unzip -q /tmp/kotlinc.zip -d /tmp/kt
             keytool -genkeypair -keystore /tmp/ci.jks -storepass cipass123 -keypass cipass123 \
