@@ -1499,6 +1499,9 @@ class ChatScreen(private val a: MainActivity) {
                     val code = conn.responseCode
                     val ctype = conn.contentType ?: ""
                     android.util.Log.i(LOGTAG, "http=$code ctype=$ctype attempt=$attempt")
+                    // a non-2xx body is not a reply: without this the error page was read as the assistant's
+                    // words, which is one way an empty or nonsense bubble could reach the screen
+                    if (code < 200 || code >= 300) throw RuntimeException("http_$code")
                     val sse = ctype.contains("event-stream")
                     if (attempt == 1) {
                         val c = conn
