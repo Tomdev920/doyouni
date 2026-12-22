@@ -61,9 +61,13 @@ jobs:
               ./build.sh
             cp build/doyouni.apk apk/app.apk
           else
-            curl -sSL -o apk/app.apk "https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag }}/doyouni-${{ inputs.tag }}.apk" \
-              || curl -sSL -o apk/app.apk "https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag }}/app-release.apk"
+            TAG="${{ inputs.tag }}"
+            NAME="doyouni-${TAG#v}.apk"
+            echo "asset name: $NAME"
+            curl -sSLf -o apk/app.apk "https://github.com/${{ github.repository }}/releases/download/$TAG/$NAME" \
+              || curl -sSLf -o apk/app.apk "https://github.com/${{ github.repository }}/releases/download/$TAG/app-release.apk"
           fi
+          unzip -t apk/app.apk > /dev/null && echo "apk is a zip"
           ls -l apk/ && sha256sum apk/app.apk
 
       - name: Boot, install, seed
@@ -109,10 +113,16 @@ jobs:
           adb shell uiautomator dump /sdcard/ui-final.xml >/dev/null 2>&1 || true
           adb pull /sdcard/ui-final.xml out/ 2>/dev/null || true
 
-      - name: Publish the stills as release assets
+      - name: Publish the stills and the logs
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="review-${{ github.run_number }}"
-          gh release create "$TAG" --title "review stills ${{ github.run_number }}" --notes "emulator 720x1600, apk ${{ inputs.tag }}" out/*.png
-          gh release view "$TAG" --json assets -q '.assets[] | .name + " " + (.size|tostring)'
+          mkdir -p out
+          [ -f /tmp/emu.log ] && cp /tmp/emu.log out/emu.log || true
+          [ -f out/driver.log ] || echo "driver did not finish" > out/driver.log
+          ls -la out || true
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --title "review stills ${{ github.run_number }}" --notes "emulator 720x1600, apk ${{ inputs.tag }}" || true
+          gh release upload "$TAG" out/* --clobber || true
+          gh release view "$TAG" --json assets -q '.assets[] | .name + " " + (.size|tostring)' || true
