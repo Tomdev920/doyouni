@@ -64,7 +64,8 @@ jobs:
             unzip -q /tmp/kotlinc.zip -d /tmp/kt
             keytool -genkeypair -keystore /tmp/ci.jks -storepass cipass123 -keypass cipass123 \
               -alias doyouni -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=CI" > /dev/null 2>&1
-            echo cipass123 > /tmp/ks-pass.txt
+            # apksigner reads one password per line: the keystore and the key each take one
+          printf 'cipass123\ncipass123\n' > /tmp/ks-pass.txt
             ANDROID_SDK="$ANDROID_HOME" KOTLIN_HOME=/tmp/kt/kotlinc KEYSTORE=/tmp/ci.jks \
               KS_PASS_FILE=/tmp/ks-pass.txt KEY_ALIAS=doyouni VERSION_CODE=88 VERSION_NAME=8.8 \
               ./build.sh
