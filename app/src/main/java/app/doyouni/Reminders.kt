@@ -186,7 +186,9 @@ object Reminders {
             else state = "باقي " + Dm.dayWord(dd) + " على السداد"
         }
         val title = person + (if (state.isEmpty()) "" else " — $state")
-        val line = "المتبقي " + Dm.fmt(rem) + " ج.م من " + Dm.fmt(tot)
+        // collapsed heads-up is one line on a 360dp screen: the total only goes in the expanded body,
+        // otherwise the last figure is clipped with an ellipsis ("من 70..")
+        val line = "المتبقي " + Dm.fmt(rem) + " ج.م"
         val big = StringBuilder(line)
         big.append("\n").append(if (toMe) "فلوس ليك عنده" else "فلوس عليك ليه")
         big.append("\nالأولوية: ").append(if (prio == 2) "عالية" else if (prio == 1) "مهمة" else "عادية")

@@ -89,23 +89,36 @@ object Dm {
     val SLOTS = mapOf(1 to intArrayOf(9), 2 to intArrayOf(9, 18), 3 to intArrayOf(9, 14, 19), 4 to intArrayOf(8, 12, 16, 20))
     val OSLOTS = mapOf(1 to intArrayOf(10), 2 to intArrayOf(10, 19), 3 to intArrayOf(9, 14, 20))
     fun dayWord(n: Int) = if (n == 1) "يوم" else if (n == 2) "يومين" else "$n " + (if (n <= 10) "أيام" else "يوم")
-    // One shop category. 'mobile' is canonical and its label is «محل»; the old separate 'shop' («متجر»)
-    // was merged into it, so there is one chip, one bucket and one tile.
-    val CATS = listOf("teacher" to "مدرس", "tire" to "محل كاوتش", "market" to "سوبر ماركت", "baker" to "خباز", "mobile" to "محل", "person" to "شخص عادي")
-    fun isShop(d: JSONObject): Boolean = catId(d) == "mobile"
+    // Two separate buckets, because they are two different piles of money:
+    //   shop   = «المحل»        — the shop's own debts. This is the only thing «ديون المحل» counts.
+    //   mobile = «موبايلات»     — phone/mobile debts. Never counted as shop.
+    // 8.7 merged the two into one key ("mobile"), so every row written before this version has to be
+    // un-merged. We cannot tell which old row was a phone and which was the shop, so the merge is undone
+    // as: old rows become «المحل» (the label they were shown under) and their ids are remembered in
+    // settings.catSplitIds so the app can ask the owner once which of them are phones.
+    val CATS = listOf("teacher" to "مدرس", "tire" to "محل كاوتش", "market" to "سوبر ماركت", "baker" to "خباز", "shop" to "المحل", "mobile" to "موبايلات", "person" to "شخص عادي")
+    fun isShop(d: JSONObject): Boolean = catId(d) == "shop"
     fun catId(d: JSONObject): String {
         val c = d.optString("cat")
-        if (c == "shop") return "mobile"        // old key, same thing as mobile now
         return if (CATS.any { it.first == c }) c else "person"
     }
 
-    /** collapse the retired 'shop' category into 'mobile' everywhere, so old data is never split across two keys */
+    /** un-merge 8.7's single bucket, once, and remember which rows came out of it */
     fun migrate(st: JSONObject): Boolean {
         var changed = false
+        val settings = st.optJSONObject("settings") ?: JSONObject().also { st.put("settings", it) }
+        if (settings.optInt("catSplit", 0) >= 2) return false
+        val ids = settings.optJSONArray("catSplitIds") ?: JSONArray().also { settings.put("catSplitIds", it) }
         for (d in list(st.optJSONArray("debts"))) {
-            if (d.optString("cat") == "shop") { d.put("cat", "mobile"); changed = true }
+            val c = d.optString("cat")
+            if (c == "mobile" || c == "shop") {
+                d.put("cat", "shop")            // the label it was shown under in 8.7
+                ids.put(d.optString("id"))
+                changed = true
+            }
         }
-        return changed
+        settings.put("catSplit", 2)
+        return true
     }
     fun catLabel(id: String) = CATS.firstOrNull { it.first == id }?.second ?: id
     fun daysLeftTxt(d: JSONObject, short: Boolean = false): String {

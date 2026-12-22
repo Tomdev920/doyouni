@@ -890,15 +890,15 @@ class MainActivity : Activity() {
         return wrap
     }
 
-    /** Exact web .strip: عليك | ليك عند الناس | ديون المحل. */
-    private fun homeStrip(onMe: Double, toMe: Double, shopSum: Double): View {
+    /** Exact web .strip: عليك | ليك عند الناس | ديون المحل. Each cell is also the filter for its own set. */
+    private fun homeStrip(onMe: Double, toMe: Double, shopSum: Double, onPick: (String) -> Unit): View {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             background = ui.shape(C.white, 19.9f, C.line, 1f)
             ui.shadow(this, 6f, 0x1E1F2933)
             setPadding(0, ui.u(13), 0, ui.u(13))
         }
-        fun cell(raw: Double, label: String, first: Boolean) {
+        fun cell(raw: Double, label: String, first: Boolean, key: String) {
             if (!first) {
                 card.addView(
                     View(this).apply { setBackgroundColor(C.line) },
@@ -907,7 +907,7 @@ class MainActivity : Activity() {
             }
             val txt = Dm.fmt(raw)
             val isSm = txt.length > 9
-            card.addView(ui.vbox().apply {
+            val box = ui.vbox().apply {
                 gravity = Gravity.CENTER
                 setPadding(ui.u(4), 0, ui.u(4), 0)
                 addView(
@@ -917,11 +917,13 @@ class MainActivity : Activity() {
                     ).apply { gravity = Gravity.CENTER; maxLines = 1 }
                 )
                 addView(ui.tv(label, 10.1f, 500, C.muted).apply { gravity = Gravity.CENTER; maxLines = 1 }, ui.lp(t = 5.2))
-            }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            }
+            ui.click(box, 0.98f) { onPick(key) }
+            card.addView(box, LinearLayout.LayoutParams(0, WRAP, 1f))
         }
-        cell(onMe, "عليك", true)
-        cell(toMe, "ليك عند الناس", false)
-        cell(shopSum, "ديون المحل", false)
+        cell(onMe, "عليك", true, "onMe")
+        cell(toMe, "ليك عند الناس", false, "toMe")
+        cell(shopSum, "ديون المحل", false, "shop")
         return card
     }
 
@@ -968,102 +970,115 @@ class MainActivity : Activity() {
         return hs
     }
 
+    /** 0 = very late, 1 = late, 2 = due soon, 3 = everything else. Only for ordering. */
+    private fun rank(d: JSONObject): Int = when {
+        Dm.status(d) == "late" && Dm.isVeryLate(state, d) -> 0
+        Dm.status(d) == "late" -> 1
+        Dm.status(d) == "soon" -> 2
+        else -> 3
+    }
+
+    private fun filterLabel(k: String) = when (k) {
+        "toMe" -> "ليّ"; "onMe" -> "عليّا"; "vlate" -> "متأخرة جدًا"; "shop" -> "المحل"
+        "com" -> "الالتزامات"; else -> "الكل"
+    }
+
     private fun renderHome() {
+        // The three cells are the whole account, and each one is the same set its pill shows, so a cell
+        // and the list can never disagree. Tapping a cell applies that filter.
         val act = debts.filter { !Dm.settled(it) }
-        val toMe = act.filter { it.optString("direction") == "toMe" && !Dm.isShop(it) }.sumOf { Dm.remaining(it) }
-        val onMe = act.filter { it.optString("direction") == "onMe" && !Dm.isShop(it) }.sumOf { Dm.remaining(it) }
+        val toMe = act.filter { it.optString("direction") == "toMe" }.sumOf { Dm.remaining(it) }
+        val onMe = act.filter { it.optString("direction") == "onMe" }.sumOf { Dm.remaining(it) }
+        val shopSum = act.filter { Dm.isShop(it) }.sumOf { Dm.remaining(it) }
         val late = act.filter { Dm.due(it).isNotEmpty() && Dm.diffDays(Dm.due(it)) < 0 }
         val soonFirst = act.filter { Dm.due(it).isNotEmpty() && Dm.diffDays(Dm.due(it)) >= 0 }
             .minByOrNull { Dm.diffDays(Dm.due(it)) }
-        val vlate = act.filter { Dm.status(it) == "late" && Dm.isVeryLate(state, it) }
-        val byPrio = Comparator<JSONObject> { a, b ->
-            val x = Dm.prio(b) - Dm.prio(a)
-            if (x != 0) x else Dm.diffDays(Dm.due(a)) - Dm.diffDays(Dm.due(b))
-        }
-        val soon = act.filter { Dm.status(it) == "soon" }
-        val shopAll = debts.filter { Dm.isShop(it) }
-        val shop = shopAll.filter { !Dm.settled(it) }
-        val shopSum = shop.sumOf { Dm.remaining(it) }
 
         val ghost = homeGhost(debts.isNotEmpty(), late, soonFirst)
         if (ghost.parent !== main) main.addView(ghost)
         main.addView(
-            homeStrip(onMe, toMe, shopSum),
+            homeStrip(onMe, toMe, shopSum) { k -> curFilter = k; render() },
             ui.lp(t = 18.2, l = 21.7, r = 21.7)
         )
         main.addView(pillsRow(includeCom = true) { render() }, ui.lp())
 
         val onlyCom = curFilter == "com"
         val hasCom = Com.list(state).isNotEmpty()
-        // the web's pill predicate (applyFilter): the pills filter the cards, not the strip or the bubble
-        val cardsBase = debts.filter { d ->
+
+        // One predicate per pill, each on one dimension only. Nothing borrows another pill's rule and no
+        // pill silently hides a bucket: «ليّ» is every debt owed to him (shop included), «المحل» is the
+        // shop only, «متأخرة جدًا» is every very-late debt whatever its direction or category.
+        val view = debts.filter { d ->
+            if (Dm.settled(d)) return@filter false
             when (curFilter) {
-                "toMe" -> d.optString("direction") == "toMe" && !Dm.isShop(d)
-                "onMe" -> d.optString("direction") == "onMe" && !Dm.isShop(d)
+                "toMe" -> d.optString("direction") == "toMe"
+                "onMe" -> d.optString("direction") == "onMe"
                 "vlate" -> Dm.isVeryLate(state, d)
                 "shop" -> Dm.isShop(d)
                 "com" -> false
                 else -> true
             }
         }
-        val view = cardsBase.filter { !Dm.settled(it) }
-        val vlateV = view.filter { Dm.status(it) == "late" && Dm.isVeryLate(state, it) }
-        val soonV = view.filter { Dm.status(it) == "soon" }
-        val toMeV = view.filter { it.optString("direction") == "toMe" && !Dm.isShop(it) && !Dm.isVeryLate(state, it) && Dm.status(it) != "soon" }
-        val plainV = view.filter { !Dm.isVeryLate(state, it) && Dm.status(it) != "soon" && !Dm.isShop(it) && it.optString("direction") != "toMe" }
-        val shopV = view.filter { Dm.isShop(it) }
+        val viewSum = view.sumOf { Dm.remaining(it) }
 
-        if (!onlyCom && view.isEmpty() && debts.isNotEmpty()) {
-            main.addView(ui.tv("مفيش نتائج للفلتر ده.", 12.4f, 600, C.muted).apply { gravity = Gravity.CENTER },
-                ui.lp(t = 24, b = 8, l = 21.7, r = 21.7))
+        if (!onlyCom && debts.isNotEmpty()) {
+            // the filter's own count and total, so the screen and the filter can never disagree
+            main.addView(
+                ui.tv(filterLabel(curFilter) + " · " + view.size + " دين · " + Dm.fmt(viewSum) + " ج.م", 11.2f, 600, C.muted)
+                    .apply { gravity = Gravity.CENTER },
+                ui.lp(t = 13, l = 21.7, r = 21.7)
+            )
         }
 
-        // Home cards container (exact web .cards padding: 16u 21.7u 0)
+        if (!onlyCom && view.isEmpty() && debts.isNotEmpty()) {
+            main.addView(
+                ui.tv("مفيش ديون في الفلتر ده.", 12.4f, 600, C.muted).apply { gravity = Gravity.CENTER },
+                ui.lp(t = 18, b = 8, l = 21.7, r = 21.7)
+            )
+        }
+
+        // One-time nudge for the un-merged bucket: a single dismissible line, never a modal on launch.
+        if (!onlyCom && catSplitIds().isNotEmpty() && !catCardDismissed()) {
+            val row = ui.hbox().apply {
+                background = ui.shape(C.brownBg, 16f)
+                setPadding(ui.u(12), ui.u(10), ui.u(12), ui.u(10))
+            }
+            row.addView(ui.icon("cat_shop", 16f, C.brown), LinearLayout.LayoutParams(ui.u(16), ui.u(16)).apply { marginEnd = ui.u(8) })
+            row.addView(
+                ui.tv("ديون المحل — مين فيهم موبايلات؟", 11.8f, 600, C.brown).apply { maxLines = 2 },
+                LinearLayout.LayoutParams(0, WRAP, 1f)
+            )
+            val go = ui.tv("راجعهم", 11.8f, 700, C.white).apply {
+                gravity = Gravity.CENTER
+                background = ui.shape(C.brown, 99f)
+                setPadding(ui.u(11), ui.u(6), ui.u(11), ui.u(6))
+            }
+            ui.click(go, 0.96f) { openCatSplit() }
+            row.addView(go, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ui.u(8) })
+            val x = ui.icon("x", 13f, C.brown)
+            ui.click(x, 0.95f) {
+                state.getJSONObject("settings").put("catCardDismissed", true); save(); render()
+            }
+            row.addView(x, LinearLayout.LayoutParams(ui.u(15), ui.u(15)).apply { marginStart = ui.u(10) })
+            main.addView(row, ui.lp(t = 10, l = 21.7, r = 21.7))
+        }
+
+        // One section, one place: every recorded debt under «الديون المسجلة», worst first. No debt is pulled
+        // out into a second coloured block that quietly takes it away from the totals above it.
         if (!onlyCom && view.isNotEmpty()) {
-            val cardsHost = ui.vbox().apply { setPadding(ui.u(21.7), ui.u(16), ui.u(21.7), 0) }
-            if (vlateV.isNotEmpty()) {
-                val sec = ui.vbox().apply {
-                    background = ui.shape(C.coralBg, 22f)
-                    setPadding(ui.u(12), ui.u(12), ui.u(12), ui.u(12))
-                }
-                val body = ui.grid(vlateV.sortedWith(byPrio).map { debtCard(it) }, cols, gap = 10, rowGap = 9.5f)
-                    .apply { setPadding(0, ui.u(6), 0, 0) }
-                collapsible(sec, "vl", "الديون المتأخرة جدًا", vlateV.size, C.coralD, body, sub = "متأخر — محتاج متابعة")
-                cardsHost.addView(sec, ui.lp(b = 9.5))
+            val cardsHost = ui.vbox().apply { setPadding(ui.u(21.7), ui.u(12), ui.u(21.7), 0) }
+            val sec = ui.vbox().apply {
+                background = ui.shape(C.white, 22f, C.line, 1f)
+                setPadding(ui.u(12), ui.u(12), ui.u(12), ui.u(12))
             }
-            if (soonV.isNotEmpty()) {
-                val sec = ui.vbox().apply {
-                    background = ui.shape(C.soonBg, 22f)
-                    setPadding(ui.u(12), ui.u(12), ui.u(12), ui.u(12))
-                }
-                val body = ui.grid(soonV.sortedBy { Dm.diffDays(Dm.due(it)) }.map { debtCard(it) }, cols, gap = 10, rowGap = 9.5f)
-                    .apply { setPadding(0, ui.u(6), 0, 0) }
-                collapsible(sec, "soon", "يقترب موعد سدادها", soonV.size, C.soonFg, body)
-                cardsHost.addView(sec, ui.lp(b = 9.5))
-            }
-            if (toMeV.isNotEmpty()) {
-                val sec = ui.vbox().apply {
-                    background = ui.shape(C.greenBg, 22f)
-                    setPadding(ui.u(12), ui.u(12), ui.u(12), ui.u(12))
-                }
-                val body = ui.grid(toMeV.sortedWith(byPrio).map { debtCard(it) }, cols, gap = 10, rowGap = 9.5f)
-                    .apply { setPadding(0, ui.u(6), 0, 0) }
-                collapsible(sec, "tome", "فلوس ليّ", toMeV.size, C.greenD, body)
-                cardsHost.addView(sec, ui.lp(b = 9.5))
-            }
-            if (plainV.isNotEmpty()) {
-                cardsHost.addView(ui.grid(plainV.sortedWith(byPrio).map { debtCard(it) }, cols, gap = 10, rowGap = 9.5f), ui.lp(b = 9.5))
-            }
-            if (shopV.isNotEmpty()) {
-                val sec = ui.vbox().apply {
-                    background = ui.shape(C.brownBg, 22f)
-                    setPadding(ui.u(12), ui.u(12), ui.u(12), ui.u(12))
-                }
-                val body = ui.grid(shopV.sortedWith(byPrio).map { debtCard(it) }, cols, gap = 10, rowGap = 9.5f)
-                    .apply { setPadding(0, ui.u(6), 0, 0) }
-                collapsible(sec, "shop", "ديون المحل", shopV.size, C.brown, body)
-                cardsHost.addView(sec, ui.lp(b = 9.5))
-            }
+            val sorted = view.sortedWith(Comparator { a, b ->
+                val x = rank(a) - rank(b)
+                if (x != 0) x else Dm.diffDays(Dm.due(a)) - Dm.diffDays(Dm.due(b))
+            })
+            val body = ui.grid(sorted.map { debtCard(it) }, cols, gap = 10, rowGap = 9.5f)
+                .apply { setPadding(0, ui.u(6), 0, 0) }
+            collapsible(sec, "debts", "الديون المسجلة", view.size, C.navy, body)
+            cardsHost.addView(sec, ui.lp(b = 9.5))
             main.addView(cardsHost, ui.lp())
         }
 
@@ -1182,9 +1197,10 @@ class MainActivity : Activity() {
         val lb = listBody ?: return
         lb.removeAllViews()
         var list = debts
+        // same single-dimension predicates as home, so a pill means the same thing on both screens
         list = when (curFilter) {
-            "toMe" -> list.filter { it.optString("direction") == "toMe" && !Dm.isShop(it) && !Dm.settled(it) }
-            "onMe" -> list.filter { it.optString("direction") == "onMe" && !Dm.isShop(it) && !Dm.settled(it) }
+            "toMe" -> list.filter { it.optString("direction") == "toMe" }
+            "onMe" -> list.filter { it.optString("direction") == "onMe" }
             "vlate" -> list.filter { Dm.isVeryLate(state, it) }
             "shop" -> list.filter { Dm.isShop(it) }
             else -> list
@@ -2566,6 +2582,83 @@ class MainActivity : Activity() {
         s.show()
     }
 
+    private fun catSplitIds(): List<String> {
+        val a = state.optJSONObject("settings")?.optJSONArray("catSplitIds") ?: return emptyList()
+        val out = ArrayList<String>()
+        for (i in 0 until a.length()) {
+            val id = a.optString(i)
+            if (id.isNotEmpty() && find(id) != null) out.add(id)
+        }
+        return out
+    }
+
+    private fun catCardDismissed(): Boolean =
+        state.optJSONObject("settings")?.optBoolean("catCardDismissed", false) ?: false
+
+    /**
+     * The one-time «محل / موبايلات» split. 8.7 merged the two buckets into one key, so every row from that
+     * version is parked in «المحل» and its id is remembered. Nothing here is guessed: every row starts on
+     * «المحل», only the ticks are written, and dismissing writes nothing at all.
+     */
+    private fun openCatSplit() {
+        val rows = catSplitIds().mapNotNull { find(it) }.sortedBy { it.optString("person") }
+        if (rows.isEmpty()) { toast("مفيش ديون محتاجة مراجعة"); return }
+        val s = Sheet()
+        s.title("ديون المحل — مين فيهم موبايلات؟")
+        s.add(
+            ui.note("دي الديون اللي كانت متسجلة «محل» قبل التحديث، وكانت كلها بتتحسب على المحل. " +
+                "علّم على اللي منها ديون موبايلات، والباقي يفضل ديون المحل زي ما هو.", center = false),
+            ui.lp(t = 2, b = 12)
+        )
+        val chosen = HashMap<String, String>()
+        for (d in rows) {
+            val id = d.optString("id")
+            var sel = "shop"
+            val note = d.optString("notes").trim()
+            val col = ui.vbox().apply {
+                addView(ui.tv(d.optString("person"), 13.4f, 700, C.ink).apply { maxLines = 1 })
+                if (note.isNotEmpty()) addView(ui.tv(note, 10.4f, 500, C.muted).apply { maxLines = 1 }, ui.lp(t = 2))
+            }
+            val amt = ui.tv(Dm.fmt(Dm.remaining(d)) + " ج.م", 13.2f, 700, C.navy)
+            val chipShop = ui.tv("المحل", 11.4f, 600, C.white).apply {
+                gravity = Gravity.CENTER; setPadding(ui.u(10), ui.u(7), ui.u(10), ui.u(7))
+            }
+            val chipMob = ui.tv("موبايلات", 11.4f, 600, C.body2).apply {
+                gravity = Gravity.CENTER; setPadding(ui.u(10), ui.u(7), ui.u(10), ui.u(7))
+            }
+            fun paint() {
+                chipShop.background = ui.shape(if (sel == "shop") C.navy else C.soft, 99f)
+                chipShop.setTextColor(if (sel == "shop") C.white else C.body2)
+                chipMob.background = ui.shape(if (sel == "mobile") C.navy else C.soft, 99f)
+                chipMob.setTextColor(if (sel == "mobile") C.white else C.body2)
+            }
+            ui.click(chipShop, 0.96f) { sel = "shop"; chosen.remove(id); paint() }
+            ui.click(chipMob, 0.96f) { sel = "mobile"; chosen[id] = "mobile"; paint() }
+            paint()
+            val chips = ui.hbox().apply {
+                addView(chipShop)
+                addView(chipMob, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ui.u(5) })
+            }
+            val row = ui.hbox().apply {
+                background = ui.shape(C.white, 16f, C.line, 1f)
+                setPadding(ui.u(10), ui.u(9), ui.u(10), ui.u(9))
+                addView(amt)
+                addView(col, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ui.u(10); marginEnd = ui.u(8) })
+                addView(chips)
+            }
+            s.add(row, ui.lp(b = 8))
+        }
+        s.add(ui.btnRow("سيبها كلها محل", solid = false) { s.dismiss() }, ui.lp(t = 6, b = 8))
+        s.add(ui.btnRow("تمام · " + rows.size + " ديون", solid = true) {
+            for ((id, cat) in chosen) find(id)?.put("cat", cat)
+            state.optJSONObject("settings")?.put("catSplitIds", JSONArray())
+            save(); s.dismiss(); render()
+            toast(if (chosen.isEmpty()) "كلهم فضلوا ديون محل" else "اتحول " + chosen.size + " دين لموبايلات")
+        }, ui.lp(b = 4))
+        s.add(ui.note("لو قفلت الشاشة، كلهم يفضلوا ديون محل وتقدر ترجع تعملها من الإعدادات.", center = false), ui.lp(t = 6, b = 2))
+        s.show()
+    }
+
     private fun openSettings() {
         val s = Sheet()
         s.title("الإعدادات والنسخ الاحتياطي")
@@ -2586,6 +2679,9 @@ class MainActivity : Activity() {
             setLineSpacing(0f, 1.45f)
         }, ui.lp(b = 10))
 
+        if (catSplitIds().isNotEmpty()) {
+            s.add(ui.btnRow("مراجعة ديون المحل", solid = false) { s.dismiss(); openCatSplit() }, ui.lp(b = 8))
+        }
         s.add(ui.btnRow("تصدير نسخة احتياطية", solid = true) { s.dismiss(); exportData() }, ui.lp(b = 10))
         s.add(ui.btnRow("استيراد نسخة", solid = false) {
             s.dismiss()
