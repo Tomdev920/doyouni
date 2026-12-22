@@ -57,6 +57,9 @@ jobs:
           sdkmanager --install "build-tools;34.0.0" "platforms;android-35" 2>&1 | tail -8 || true
           echo "=== platforms"; ls "$ANDROID_HOME/platforms" || true
           echo "=== build-tools"; ls "$ANDROID_HOME/build-tools" || true
+          # build.sh reads $SDK/android-35/android.jar; the SDK keeps it under platforms/
+          ln -sfn "$ANDROID_HOME/platforms/android-35" "$ANDROID_HOME/android-35" || true
+          ls -l "$ANDROID_HOME/android-35/android.jar" || true
             curl -sSLo /tmp/kotlinc.zip https://github.com/JetBrains/kotlin/releases/download/v1.9.24/kotlin-compiler-1.9.24.zip
             unzip -q /tmp/kotlinc.zip -d /tmp/kt
             keytool -genkeypair -keystore /tmp/ci.jks -storepass cipass123 -keypass cipass123 \
