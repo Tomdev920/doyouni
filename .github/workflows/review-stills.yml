@@ -53,7 +53,10 @@ jobs:
             # PATH from the AVD step does not carry over: find sdkmanager again here
           TOOLS=$(dirname "$(find "$ANDROID_HOME" -name sdkmanager -type f | head -1)")
           export PATH="$TOOLS:$ANDROID_HOME/build-tools/34.0.0:$ANDROID_HOME/platform-tools:$PATH"
-          sdkmanager --install "build-tools;34.0.0" "platforms;android-35" > /dev/null
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager --install "build-tools;34.0.0" "platforms;android-35" 2>&1 | tail -8 || true
+          echo "=== platforms"; ls "$ANDROID_HOME/platforms" || true
+          echo "=== build-tools"; ls "$ANDROID_HOME/build-tools" || true
             curl -sSLo /tmp/kotlinc.zip https://github.com/JetBrains/kotlin/releases/download/v1.9.24/kotlin-compiler-1.9.24.zip
             unzip -q /tmp/kotlinc.zip -d /tmp/kt
             keytool -genkeypair -keystore /tmp/ci.jks -storepass cipass123 -keypass cipass123 \
