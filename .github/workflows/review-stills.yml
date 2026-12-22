@@ -97,10 +97,10 @@ jobs:
           adb shell am force-stop app.doyouni
           adb root; sleep 4; adb wait-for-device
           python3 .github/review/seed.py > /tmp/seed.json
-          UID=$(adb shell stat -c %u /data/data/app.doyouni | tr -d '\r')
+          APP_UID=$(adb shell stat -c %u /data/data/app.doyouni | tr -d '\r')
           adb push /tmp/seed.json /data/local/tmp/seed.json
           adb shell "cp /data/local/tmp/seed.json /data/data/app.doyouni/files/doyouni_state.json"
-          adb shell "chown $UID:$UID /data/data/app.doyouni/files/doyouni_state.json"
+          adb shell "chown $APP_UID:$APP_UID /data/data/app.doyouni/files/doyouni_state.json"
           adb shell "chmod 600 /data/data/app.doyouni/files/doyouni_state.json"
           adb shell "restorecon -R /data/data/app.doyouni/files" || true
           adb shell "ls -lZ /data/data/app.doyouni/files"
