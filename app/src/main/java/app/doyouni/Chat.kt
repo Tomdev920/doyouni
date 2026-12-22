@@ -65,6 +65,8 @@ class SquareBox(ctx: android.content.Context) : FrameLayout(ctx) {
 class ChatScreen(private val a: MainActivity) {
     companion object {
         const val PROXY = "https://ghost-chat-proxy.tom-salawat.workers.dev"
+        // one tag for the whole chat path, so a field report ("no card", "empty reply") can be read off logcat
+        const val LOGTAG = "DOYOUNI_CHAT"
         const val RC_MIC = 21
         // clip timing constants, same as the web build
         const val G_BLINK = 1333.0; const val G_BLINK_END = 1417.0
@@ -944,14 +946,41 @@ class ChatScreen(private val a: MainActivity) {
         }
         var op = pick("op", "type", "العملية").lowercase()
         when {
+            op.contains("deletemany") || op.contains("delete_all") || op.contains("deleteall") ||
+                op.contains("كل") || op.contains("bulk") -> op = "deleteMany"
             op.contains("add") || op.contains("سجل") || op.contains("إضافة") || op.contains("اضافة") -> op = "add"
             op.contains("settle") || op.contains("pay") || op.contains("سدد") || op.contains("سداد") || op.contains("دفع") -> op = "settle"
             op.contains("delete") || op.contains("امسح") || op.contains("مسح") || op.contains("حذف") -> op = "delete"
             op.contains("edit") || op.contains("عدل") || op.contains("تعديل") -> op = "edit"
+            op.contains("ask") || op.contains("clarify") || op.contains("سؤال") -> op = "ask"
         }
-        if (op !in listOf("add", "edit", "delete", "settle")) return null
+        if (op !in listOf("add", "edit", "delete", "deleteMany", "settle", "ask")) return null
+        // the scope of a bulk action is a filter the app resolves itself, never a list the model made up
+        val w = j.optJSONObject("where") ?: j.optJSONObject("filter") ?: j.optJSONObject("النطاق")
+        if (w != null) {
+            val w2 = JSONObject()
+            val wk = w.keys()
+            while (wk.hasNext()) {
+                val k = wk.next()
+                when (k) {
+                    "cat", "الفئة", "فئة" -> w2.put("cat", w.optString(k))
+                    "person", "name", "الاسم", "الشخص" -> w2.put("person", w.optString(k))
+                    "direction", "الاتجاه" -> w2.put("direction", if (w.optString(k).contains("ليا") || w.optString(k).lowercase().contains("tome")) "toMe" else "onMe")
+                    "vlate", "متأخر" -> w2.put("vlate", w.optBoolean(k, false))
+                    "settled", "مسدد" -> w2.put("settled", w.optBoolean(k, false))
+                    else -> if (w.has(k)) w2.put(k, w.opt(k))
+                }
+            }
+            j.put("where", w2)
+        }
         val id = pick("id", "ID", "المعرف", "معرف")
-        if (op != "add" && id.isEmpty()) return null
+        if (op == "delete" && id.isEmpty()) {
+            // no id: try the name, and if the name is not exactly one debt, ask instead of guessing
+            val nm = pick("person", "name", "الاسم", "الشخص")
+            val hits = if (nm.isEmpty()) emptyList() else Dm.list(st().optJSONArray("debts"))
+                .filter { it.optString("person").trim() == nm.trim() }
+            if (hits.size == 1) j.put("id", hits[0].optString("id")) else j.put("op", "ask")
+        } else if (op !in listOf("add", "ask", "deleteMany") && id.isEmpty()) return null
         if (id.isNotEmpty()) j.put("id", id)
         val person = pick("person", "name", "الاسم", "الشخص")
         if (person.isNotEmpty()) j.put("person", person)
@@ -964,6 +993,7 @@ class ChatScreen(private val a: MainActivity) {
         val due = pick("due", "التاريخ", "السداد", "تاريخ")
         if (due.isNotEmpty()) j.put("due", due)
         j.put("op", op)
+        if (op == "deleteMany" && resolveWhere(j).isEmpty()) j.put("op", "ask")
         return j
     }
 
@@ -993,6 +1023,36 @@ class ChatScreen(private val a: MainActivity) {
         return null
     }
 
+    /**
+     * The scope of a bulk action, resolved by the app from the model's filter against the real debts.
+     * A scope with no filter is not a scope: "delete everything" is never implied.
+     */
+    private fun resolveWhere(act: JSONObject): List<JSONObject> {
+        val all = Dm.list(st().optJSONArray("debts"))
+        val ids = act.optJSONArray("ids")
+        if (ids != null && ids.length() > 0) {
+            val set = HashSet<String>()
+            for (i in 0 until ids.length()) set.add(ids.optString(i))
+            return all.filter { set.contains(it.optString("id")) }
+        }
+        // the model puts the scope inside "where" about half the time and at the top level the rest,
+        // so read both: {"op":"deleteMany","where":{"cat":"shop"}} and {"op":"deleteMany","cat":"shop"}
+        val w = act.optJSONObject("where") ?: JSONObject()
+        val cat = w.optString("cat").ifEmpty { act.optString("cat") }
+        val person = w.optString("person").ifEmpty { act.optString("person") }.trim()
+        val dir = w.optString("direction").ifEmpty { act.optString("direction") }
+        val vlate = w.optBoolean("vlate", act.optBoolean("vlate", false))
+        val settledOnly = w.optBoolean("settled", act.optBoolean("settled", false))
+        var out = all
+        if (cat.isNotEmpty()) out = out.filter { Dm.catId(it) == cat }
+        if (person.isNotEmpty()) out = out.filter { it.optString("person").trim() == person }
+        if (dir.isNotEmpty()) out = out.filter { it.optString("direction") == dir }
+        if (vlate) out = out.filter { Dm.isVeryLate(st(), it) }
+        if (settledOnly) out = out.filter { Dm.settled(it) }
+        val hasScope = cat.isNotEmpty() || person.isNotEmpty() || dir.isNotEmpty() || vlate || settledOnly
+        return if (hasScope) out else emptyList()
+    }
+
     /** One plain Arabic line saying exactly what will happen. */
     private fun actionLine(act: JSONObject): String {
         val op = act.optString("op")
@@ -1014,6 +1074,17 @@ class ChatScreen(private val a: MainActivity) {
             }
             "delete" -> "أمسح دين $person · ${Dm.fmt(amount)} ج.م"
             "settle" -> "أسجّل $person كمسدد بالكامل · ${Dm.fmt(amount)} ج.م"
+            "deleteMany" -> {
+                val rows = resolveWhere(act)
+                if (rows.isEmpty()) "مفيش ديون بالمواصفات دي."
+                else {
+                    val total = rows.sumOf { Dm.remaining(it) }
+                    val shown = rows.take(8).joinToString("\n") { "• ${it.optString("person")} — ${Dm.fmt(Dm.remaining(it))} ج.م" }
+                    "أمسح ${rows.size} دين · المجموع ${Dm.fmt(total)} ج.م:\n" + shown +
+                        (if (rows.size > 8) "\nو${rows.size - 8} غيرهم" else "")
+                }
+            }
+            "ask" -> act.optString("text").ifEmpty { "أمسح مين بالظبط؟ حدد الاسم أو النوع (مثلاً «ديون المحل»)." }
             else -> ""
         }
     }
@@ -1033,6 +1104,13 @@ class ChatScreen(private val a: MainActivity) {
             }
             ui.click(b, 0.95f) { cb() }
             return b
+        }
+        if (act.optString("op") == "ask") {
+            row.addView(btn("تمام", C.navy, C.white) {
+                m.put("actionDone", true); saveChat(); renderThread()
+            }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            card.addView(row)
+            return card
         }
         row.addView(btn("تأكيد", C.navy, C.white) {
             m.put("actionDone", true)
@@ -1085,6 +1163,16 @@ class ChatScreen(private val a: MainActivity) {
                     if (idx < 0) return false
                     arr.remove(idx)
                 }
+                "deleteMany" -> {
+                    val rows = resolveWhere(act)
+                    if (rows.isEmpty()) return false
+                    val set = rows.map { it.optString("id") }.toHashSet()
+                    for (i in arr.length() - 1 downTo 0) {
+                        val did = arr.optJSONObject(i)?.optString("id")
+                        if (did != null && set.contains(did)) arr.remove(i)
+                    }
+                }
+                "ask" -> return false
                 "settle" -> {
                     val d = findDebt(act.optString("id")) ?: return false
                     val rem = Dm.remaining(d)
@@ -1338,8 +1426,25 @@ class ChatScreen(private val a: MainActivity) {
                 }
                 // the card fires on the fixed phrase the prompt asks for, or on the keyword fallbacks (reply, then his wording)
                 val aboutDev = reply.contains("اللي طورني") || replyLooksAboutDev(reply)
-                pushBot(parsed.text + extraAsk, plan, parsed.advice, withLinks || aboutDev, parsed.mood == "happy", action = parsed.action)
+                val act = parsed.action
+                // an action request that produced no card must never end in silence, and a reply with no TEXT
+                // line must never render as an empty bubble
+                val askedForAction = Regex("سجل|سجّل|ضيف|أضف|امسح|احذف|مسح|عدل|عدّل|سدد|سداد|دفع|حول")
+                    .containsMatchIn(t)
+                android.util.Log.i(LOGTAG, "reply len=" + reply.length + " textLen=" + parsed.text.trim().length +
+                    " action=" + (act?.optString("op") ?: "none") + " ok=$ok")
+                var body = parsed.text.trim()
+                if (body.isEmpty()) {
+                    body = if (act != null) "جاهز أنفّذ اللي طلبته — راجع الكارت اللي تحت وأكد."
+                    else "مش قادر أطلع رد واضح المرة دي. جرّب تسألني بطريقة تانية."
+                }
+                if (act == null && askedForAction) {
+                    body += "\n\nمقدرتش أجهّز كارت التأكيد من الرد ده، فمحصلش أي تغيير في بياناتك. " +
+                        "قولي تاني: مين، وكام، وإمتى."
+                }
+                pushBot(body + extraAsk, plan, parsed.advice, withLinks || aboutDev, parsed.mood == "happy", action = act)
             } else {
+                android.util.Log.i(LOGTAG, "no_reply ok=$ok len=" + reply.length)
                 pushBot("مش قادر أوصل للرد دلوقتي. جرّب تاني كمان شوية.", null, null, false, false, soft = true, err = true)
             }
         }
@@ -1381,12 +1486,19 @@ class ChatScreen(private val a: MainActivity) {
                         requestMethod = "POST"; connectTimeout = 8000; readTimeout = TOTAL_MS
                         doOutput = true; setRequestProperty("Content-Type", "application/json")
                         setRequestProperty("Accept", "text/event-stream, application/json")
+                        // OFF by default. Nothing is sent unless a key is stored in prefs AND the switch is on,
+                        // so this cannot change today's behaviour. When it is on, the Worker must reject a
+                        // request whose x-doyouni-key is missing or different with 401 and spend no quota.
+                        val pk = Store.prefs(a).getString("proxyKey", "") ?: ""
+                        if (pk.isNotEmpty() && Store.prefs(a).getBoolean("proxyKeyOn", false)) {
+                            setRequestProperty("x-doyouni-key", pk)
+                        }
                     }
                     val body = JSONObject().put("messages", messages).put("stream", true).toString()
                     conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                     val code = conn.responseCode
-                    if (code < 200 || code >= 300) throw RuntimeException("http_$code")
                     val ctype = conn.contentType ?: ""
+                    android.util.Log.i(LOGTAG, "http=$code ctype=$ctype attempt=$attempt")
                     val sse = ctype.contains("event-stream")
                     if (attempt == 1) {
                         val c = conn
@@ -1672,7 +1784,7 @@ class ChatScreen(private val a: MainActivity) {
         o.put("ليا_الاجمالي", Math.round(to.sumOf { it.amount }).toInt())
         // the three numbers the home shows, computed here and nowhere else
         val all = Dm.list(st().optJSONArray("debts")).filter { !Dm.settled(it) }
-        o.put("المحل_الاجمالي", Math.round(all.filter { Dm.isShop(it) }.sumOf { Dm.remaining(it) }).toInt())
+        o.put("المحل_الاجمالي", Math.round(all.filter { (Dm.catId(it) == "shop") }.sumOf { Dm.remaining(it) }).toInt())
         val da = JSONArray()
         for (d in on) {
             val c = findDebt(d.id)?.optString("cat").orEmpty()
@@ -1760,7 +1872,17 @@ class ChatScreen(private val a: MainActivity) {
             "ACTION: {\"op\":\"add\",\"person\":\"محمد\",\"amount\":500,\"direction\":\"onMe\"}\n" +
             "في ACTION استخدم المفاتيح الإنجليزية دي بالظبط: op, id, person, amount, direction, due, prio, note. " +
             "ممنوع تستخدم المفاتيح العربية (الاسم، المبلغ، الاتجاه) جوه ACTION.\n" +
-            "القيم المسموحة لـ op: add, edit, delete, settle. ولو مش قادر تكتب JSON صحيح، متكتبش سطر ACTION خالص.\n" +
+            "القيم المسموحة لـ op: add, edit, delete, deleteMany, settle, ask. ولو مش قادر تكتب JSON صحيح، متكتبش سطر ACTION خالص.\n" +
+            "الحذف الجماعي: لو المستخدم طلب مسح مجموعة، اكتب op بـ deleteMany وحط النطاق في where، والتطبيق هو اللي هيجيب الديون ويوريهاله قبل ما يمسح:\n" +
+            "ACTION: {\"op\":\"deleteMany\",\"where\":{\"cat\":\"shop\"}}   ← كل ديون المحل\n" +
+            "ACTION: {\"op\":\"deleteMany\",\"where\":{\"person\":\"علي زكريا\"}}   ← كل ديون شخص واحد\n" +
+            "ACTION: {\"op\":\"deleteMany\",\"where\":{\"direction\":\"onMe\"}}   ← كل اللي عليه\n" +
+            "ACTION: {\"op\":\"deleteMany\",\"where\":{\"vlate\":true}}   ← كل المتأخر جدًا\n" +
+            "المفاتيح المسموحة جوه where: cat (shop أو mobile أو person أو teacher أو tire أو market أو baker)، person، direction، vlate، settled.\n" +
+            "ممنوع تمامًا تكتب deleteMany من غير where محدد، وممنوع تحط قايمة ids من عندك.\n" +
+            "لو الطلب مش واضح — «امسحهم»، «امسح الكل»، «شيل الديون دي» من غير ما يقول أي ديون — اكتب ACTION: {\"op\":\"ask\"} " +
+            "وفي TEXT اسأله يحدد: اسم الشخص، ولا المحل، ولا اللي عليه، ولا المتأخر جدًا. متخمنش النطاق أبدًا: مسح الدين الغلط أسوأ من إنك تسأل.\n" +
+            "ونفس الكلام لو المسح لدين واحد والاسم مش موجود في البيانات: ask، مش delete.\n" +
             "لو مفيش عملية مطلوبة، متكتبش سطر ACTION خالص."
     }
 
