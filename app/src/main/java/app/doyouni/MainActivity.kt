@@ -83,6 +83,9 @@ class MainActivity : Activity() {
     private var netCb: ConnectivityManager.NetworkCallback? = null
     private val debts get() = Dm.list(state.optJSONArray("debts"))
     private fun find(id: String?) = debts.firstOrNull { it.optString("id") == id }
+
+    /** shop is a category, not a bucket of its own: the «ديون المحل» cell and pill both read this. */
+    private fun isShopCat(d: JSONObject) = Dm.catId(d) == "shop"
     private val vl get() = Dm.vlDays(state)
 
     // ---------------- lifecycle ----------------
@@ -101,7 +104,7 @@ class MainActivity : Activity() {
             @Suppress("DEPRECATION")
             window.decorView.systemUiVisibility = flags
         }
-        Dm.parseState(Store.load(this))?.let { state = it; if (Dm.migrate(state)) Store.save(this, state.toString()) }
+        Dm.parseState(Store.load(this))?.let { state = it }
         buildShell()
         render()
         Reminders.ensureChannel(this)
@@ -241,7 +244,6 @@ class MainActivity : Activity() {
 
     // ---------------- state ----------------
     fun save(notifySync: Boolean = true) {
-        Dm.migrate(state)   // every write collapses the retired 'shop' category into 'mobile'
         Store.save(this, state.toString())
         if (notifySync) Sync.noteSave(this, state)
         Reminders.reschedule(this)
@@ -571,7 +573,7 @@ class MainActivity : Activity() {
         val pct = if (tot > 0) Math.min(100.0, paid / tot * 100).toFloat() else 0f
         val toMe = d.optString("direction") == "toMe"
         val vlc = Dm.isVeryLate(state, d)
-        val shop = Dm.isShop(d)
+        val shop = isShopCat(d)
 
         val c = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -989,7 +991,7 @@ class MainActivity : Activity() {
         val act = debts.filter { !Dm.settled(it) }
         val toMe = act.filter { it.optString("direction") == "toMe" }.sumOf { Dm.remaining(it) }
         val onMe = act.filter { it.optString("direction") == "onMe" }.sumOf { Dm.remaining(it) }
-        val shopSum = act.filter { Dm.isShop(it) }.sumOf { Dm.remaining(it) }
+        val shopSum = act.filter { isShopCat(it) }.sumOf { Dm.remaining(it) }
         val late = act.filter { Dm.due(it).isNotEmpty() && Dm.diffDays(Dm.due(it)) < 0 }
         val soonFirst = act.filter { Dm.due(it).isNotEmpty() && Dm.diffDays(Dm.due(it)) >= 0 }
             .minByOrNull { Dm.diffDays(Dm.due(it)) }
@@ -1014,7 +1016,7 @@ class MainActivity : Activity() {
                 "toMe" -> d.optString("direction") == "toMe"
                 "onMe" -> d.optString("direction") == "onMe"
                 "vlate" -> Dm.isVeryLate(state, d)
-                "shop" -> Dm.isShop(d)
+                "shop" -> isShopCat(d)
                 "com" -> false
                 else -> true
             }
@@ -1035,32 +1037,6 @@ class MainActivity : Activity() {
                 ui.tv("مفيش ديون في الفلتر ده.", 12.4f, 600, C.muted).apply { gravity = Gravity.CENTER },
                 ui.lp(t = 18, b = 8, l = 21.7, r = 21.7)
             )
-        }
-
-        // One-time nudge for the un-merged bucket: a single dismissible line, never a modal on launch.
-        if (!onlyCom && catSplitIds().isNotEmpty() && !catCardDismissed()) {
-            val row = ui.hbox().apply {
-                background = ui.shape(C.brownBg, 16f)
-                setPadding(ui.u(12), ui.u(10), ui.u(12), ui.u(10))
-            }
-            row.addView(ui.icon("cat_shop", 16f, C.brown), LinearLayout.LayoutParams(ui.u(16), ui.u(16)).apply { marginEnd = ui.u(8) })
-            row.addView(
-                ui.tv("ديون المحل — مين فيهم موبايلات؟", 11.8f, 600, C.brown).apply { maxLines = 2 },
-                LinearLayout.LayoutParams(0, WRAP, 1f)
-            )
-            val go = ui.tv("راجعهم", 11.8f, 700, C.white).apply {
-                gravity = Gravity.CENTER
-                background = ui.shape(C.brown, 99f)
-                setPadding(ui.u(11), ui.u(6), ui.u(11), ui.u(6))
-            }
-            ui.click(go, 0.96f) { openCatSplit() }
-            row.addView(go, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ui.u(8) })
-            val x = ui.icon("x", 13f, C.brown)
-            ui.click(x, 0.95f) {
-                state.getJSONObject("settings").put("catCardDismissed", true); save(); render()
-            }
-            row.addView(x, LinearLayout.LayoutParams(ui.u(15), ui.u(15)).apply { marginStart = ui.u(10) })
-            main.addView(row, ui.lp(t = 10, l = 21.7, r = 21.7))
         }
 
         // One section, one place: every recorded debt under «الديون المسجلة», worst first. No debt is pulled
@@ -1202,7 +1178,7 @@ class MainActivity : Activity() {
             "toMe" -> list.filter { it.optString("direction") == "toMe" }
             "onMe" -> list.filter { it.optString("direction") == "onMe" }
             "vlate" -> list.filter { Dm.isVeryLate(state, it) }
-            "shop" -> list.filter { Dm.isShop(it) }
+            "shop" -> list.filter { isShopCat(it) }
             else -> list
         }
         if (curSearch.isNotEmpty()) list = list.filter { it.optString("person").contains(curSearch) || it.optString("notes").contains(curSearch) }
@@ -1491,7 +1467,7 @@ class MainActivity : Activity() {
         val addT = Math.max(0.0, tot - d.optDouble("amount", 0.0))
         val toMe = d.optString("direction") == "toMe"
         val settled = Dm.settled(d)
-        val shop = Dm.isShop(d)
+        val shop = isShopCat(d)
 
         fun detLine(l: String, v: String, vColor: Int = C.ink, vWeight: Int = 700, padTop: Float = 4f): LinearLayout = ui.hbox().apply {
             gravity = Gravity.TOP
@@ -2582,83 +2558,6 @@ class MainActivity : Activity() {
         s.show()
     }
 
-    private fun catSplitIds(): List<String> {
-        val a = state.optJSONObject("settings")?.optJSONArray("catSplitIds") ?: return emptyList()
-        val out = ArrayList<String>()
-        for (i in 0 until a.length()) {
-            val id = a.optString(i)
-            if (id.isNotEmpty() && find(id) != null) out.add(id)
-        }
-        return out
-    }
-
-    private fun catCardDismissed(): Boolean =
-        state.optJSONObject("settings")?.optBoolean("catCardDismissed", false) ?: false
-
-    /**
-     * The one-time «محل / موبايلات» split. 8.7 merged the two buckets into one key, so every row from that
-     * version is parked in «المحل» and its id is remembered. Nothing here is guessed: every row starts on
-     * «المحل», only the ticks are written, and dismissing writes nothing at all.
-     */
-    private fun openCatSplit() {
-        val rows = catSplitIds().mapNotNull { find(it) }.sortedBy { it.optString("person") }
-        if (rows.isEmpty()) { toast("مفيش ديون محتاجة مراجعة"); return }
-        val s = Sheet()
-        s.title("ديون المحل — مين فيهم موبايلات؟")
-        s.add(
-            ui.note("دي الديون اللي كانت متسجلة «محل» قبل التحديث، وكانت كلها بتتحسب على المحل. " +
-                "علّم على اللي منها ديون موبايلات، والباقي يفضل ديون المحل زي ما هو.", center = false),
-            ui.lp(t = 2, b = 12)
-        )
-        val chosen = HashMap<String, String>()
-        for (d in rows) {
-            val id = d.optString("id")
-            var sel = "shop"
-            val note = d.optString("notes").trim()
-            val col = ui.vbox().apply {
-                addView(ui.tv(d.optString("person"), 13.4f, 700, C.ink).apply { maxLines = 1 })
-                if (note.isNotEmpty()) addView(ui.tv(note, 10.4f, 500, C.muted).apply { maxLines = 1 }, ui.lp(t = 2))
-            }
-            val amt = ui.tv(Dm.fmt(Dm.remaining(d)) + " ج.م", 13.2f, 700, C.navy)
-            val chipShop = ui.tv("المحل", 11.4f, 600, C.white).apply {
-                gravity = Gravity.CENTER; setPadding(ui.u(10), ui.u(7), ui.u(10), ui.u(7))
-            }
-            val chipMob = ui.tv("موبايلات", 11.4f, 600, C.body2).apply {
-                gravity = Gravity.CENTER; setPadding(ui.u(10), ui.u(7), ui.u(10), ui.u(7))
-            }
-            fun paint() {
-                chipShop.background = ui.shape(if (sel == "shop") C.navy else C.soft, 99f)
-                chipShop.setTextColor(if (sel == "shop") C.white else C.body2)
-                chipMob.background = ui.shape(if (sel == "mobile") C.navy else C.soft, 99f)
-                chipMob.setTextColor(if (sel == "mobile") C.white else C.body2)
-            }
-            ui.click(chipShop, 0.96f) { sel = "shop"; chosen.remove(id); paint() }
-            ui.click(chipMob, 0.96f) { sel = "mobile"; chosen[id] = "mobile"; paint() }
-            paint()
-            val chips = ui.hbox().apply {
-                addView(chipShop)
-                addView(chipMob, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ui.u(5) })
-            }
-            val row = ui.hbox().apply {
-                background = ui.shape(C.white, 16f, C.line, 1f)
-                setPadding(ui.u(10), ui.u(9), ui.u(10), ui.u(9))
-                addView(amt)
-                addView(col, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ui.u(10); marginEnd = ui.u(8) })
-                addView(chips)
-            }
-            s.add(row, ui.lp(b = 8))
-        }
-        s.add(ui.btnRow("سيبها كلها محل", solid = false) { s.dismiss() }, ui.lp(t = 6, b = 8))
-        s.add(ui.btnRow("تمام · " + rows.size + " ديون", solid = true) {
-            for ((id, cat) in chosen) find(id)?.put("cat", cat)
-            state.optJSONObject("settings")?.put("catSplitIds", JSONArray())
-            save(); s.dismiss(); render()
-            toast(if (chosen.isEmpty()) "كلهم فضلوا ديون محل" else "اتحول " + chosen.size + " دين لموبايلات")
-        }, ui.lp(b = 4))
-        s.add(ui.note("لو قفلت الشاشة، كلهم يفضلوا ديون محل وتقدر ترجع تعملها من الإعدادات.", center = false), ui.lp(t = 6, b = 2))
-        s.show()
-    }
-
     private fun openSettings() {
         val s = Sheet()
         s.title("الإعدادات والنسخ الاحتياطي")
@@ -2679,9 +2578,6 @@ class MainActivity : Activity() {
             setLineSpacing(0f, 1.45f)
         }, ui.lp(b = 10))
 
-        if (catSplitIds().isNotEmpty()) {
-            s.add(ui.btnRow("مراجعة ديون المحل", solid = false) { s.dismiss(); openCatSplit() }, ui.lp(b = 8))
-        }
         s.add(ui.btnRow("تصدير نسخة احتياطية", solid = true) { s.dismiss(); exportData() }, ui.lp(b = 10))
         s.add(ui.btnRow("استيراد نسخة", solid = false) {
             s.dismiss()
@@ -2701,6 +2597,14 @@ class MainActivity : Activity() {
             state.getJSONObject("settings").put("vlateDays", v)
             save(); render(); toast("اتحفظ")
         }, ui.lp(t = 12, b = 10))
+        val keyOn = Store.prefs(this).getBoolean("proxyKeyOn", false)
+        val hasKey = (Store.prefs(this).getString("proxyKey", "") ?: "").isNotEmpty()
+        s.add(ui.btnRow("قفل مفتاح الشات: " + (if (keyOn) "مفتوح" else "مقفول"), solid = false) {
+            val next = !Store.prefs(this).getBoolean("proxyKeyOn", false)
+            Store.prefs(this).edit().putBoolean("proxyKeyOn", next).apply()
+            toast(if (next) (if (hasKey) "القفل اتفتح — كل طلب شات هيبعت المفتاح" else "اتفتح، بس مفيش مفتاح متسجل في البناء فمفيش فرق") else "القفل اتقفل")
+            s.dismiss(); openSettings()
+        }, ui.lp(t = 12, b = 8))
         val remDiag = Store.prefs(this).getString("remDiag", "") ?: ""
         if (remDiag.isNotEmpty()) {
             s.add(ui.note("آخر تشغيل للتذكيرات: $remDiag"), ui.lp(t = 4, b = 6))

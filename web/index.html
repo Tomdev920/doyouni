@@ -134,6 +134,7 @@ input,select{font-family:inherit;color:inherit}
 .card-amt{max-width:52%;flex:none}
 .chip{white-space:nowrap}
 .strip .st-n.sm{font-size:calc(9.6*var(--u));letter-spacing:-.02em}
+.flt-line{text-align:center;font-size:calc(11.2*var(--u));font-weight:600;color:var(--muted);padding:calc(13*var(--u)) 0 0}
 .st-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card-p{display:flex;align-items:center;gap:calc(6.9*var(--u));font-size:calc(13.5*var(--u));font-weight:600;line-height:1.4}
 .card-p svg{width:calc(17.3*var(--u));height:calc(17.3*var(--u));color:var(--navy-2);flex:none}
@@ -608,11 +609,12 @@ button:focus:not(:focus-visible),a:focus:not(:focus-visible){outline:0}
       </div>
     </div>
     <div class="strip" id="homeStrip">
-      <div class="st-c"><div class="st-n" id="stOnMe">0<small>ج.م</small></div><div class="st-l">عليك</div></div>
-      <div class="st-c"><div class="st-n" id="stToMe">0<small>ج.م</small></div><div class="st-l">ليك عند الناس</div></div>
-      <div class="st-c"><div class="st-n" id="stShop">0<small>ج.م</small></div><div class="st-l">ديون المحل</div></div>
+      <div class="st-c" data-f="onMe"><div class="st-n" id="stOnMe">0<small>ج.م</small></div><div class="st-l">عليك</div></div>
+      <div class="st-c" data-f="toMe"><div class="st-n" id="stToMe">0<small>ج.م</small></div><div class="st-l">ليك عند الناس</div></div>
+      <div class="st-c" data-f="shop"><div class="st-n" id="stShop">0<small>ج.م</small></div><div class="st-l">ديون المحل</div></div>
     </div>
     <div class="pills" id="homePills"></div>
+    <div class="flt-line" id="homeFilterLine"></div>
     <div class="cards" id="homeCards"></div>
     <div id="commSec" class="hidden"></div>
     <p class="hint" id="homeHint">تقدر تضيف دين جديد من زرار + أو تراجع كل الديون من صفحة الديون.</p>
@@ -1175,16 +1177,17 @@ load();
 
 const CATS=[
  {id:'teacher',label:'مدرس',icon:'teacher'},
- {id:'shop',label:'متجر',icon:'shop'},
  {id:'tire',label:'محل كاوتش',icon:'tire'},
  {id:'market',label:'سوبر ماركت',icon:'cart'},
  {id:'baker',label:'خباز',icon:'baker'},
- {id:'mobile',label:'محل',icon:'device'},
+ {id:'shop',label:'المحل',icon:'shop'},
  {id:'rest',label:'مطعم',icon:'rest'},
  {id:'person',label:'شخص عادي',icon:'user'}
 ];
-const catOf=d=>CATS.find(c=>c.id===d.cat)||CATS[CATS.length-1];
-const isShop=d=>d.cat==='mobile';
+/* one shop category, «المحل»; the old "mobile" key reads as shop and nothing is rewritten */
+const catIdOf=d=>d.cat==='mobile'?'shop':d.cat;
+const catOf=d=>CATS.find(c=>c.id===catIdOf(d))||CATS[CATS.length-1];
+const isShopCat=d=>catIdOf(d)==='shop';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>{const v=Math.round(n*100)/100;return v.toLocaleString('en-US',{maximumFractionDigits:2});};
@@ -1233,7 +1236,7 @@ function prioChip(d){return prioOf(d)===2?'<span class="chip hi">'+ICO.flag+'أ�
 function cardHtml(d){
   const rem=remaining(d),tot=totalOf(d),pct=tot>0?Math.min(100,(tot-rem)/tot*100):0;
   const c=catOf(d);
-  return '<div class="card'+(isShop(d)?' shop':'')+(isVeryLate(d)?' vl':'')+'" data-id="'+d.id+'">'+
+  return '<div class="card'+(isShopCat(d)?' shop':'')+(isVeryLate(d)?' vl':'')+'" data-id="'+d.id+'">'+
    '<div class="card-top">'+
      '<div class="card-nm">'+
        '<div class="card-p">'+ICO[c.icon]+esc(d.person)+'</div>'+
@@ -1273,14 +1276,16 @@ function applyFilter(list){
   return list.filter(d=>{
     if(query){const q=query.trim();const hay=(d.person||'')+' '+(d.notes||'')+' '+(d.phone||'');
       if(q&&!hay.includes(q))return false;}
-    if(filter==='toMe')return d.direction==='toMe'&&!isShop(d);
-    if(filter==='onMe')return d.direction==='onMe'&&!isShop(d);
+    if(filter==='toMe')return d.direction==='toMe';
+    if(filter==='onMe')return d.direction==='onMe';
     if(filter==='vlate')return isVeryLate(d);
-    if(filter==='shop')return isShop(d);
+    if(filter==='shop')return isShopCat(d);
     return true;
   });
 }
 document.addEventListener('click',e=>{
+  const sc=e.target.closest('.st-c');
+  if(sc&&sc.dataset.f){ filter=sc.dataset.f; renderAll(); return; }
   const p=e.target.closest('.pill');
   if(!p)return;
   filter=p.dataset.f;
@@ -1308,9 +1313,9 @@ document.addEventListener('click',e=>{
 /* ================= home + list ================= */
 function renderHome(){
   const act=state.debts.filter(d=>!isSettled(d));
-  const onMe=act.filter(d=>d.direction==='onMe'&&!isShop(d)).reduce((s,d)=>s+remaining(d),0);
-  const toMe=act.filter(d=>d.direction==='toMe'&&!isShop(d)).reduce((s,d)=>s+remaining(d),0);
-  const shop=act.filter(isShop).reduce((s,d)=>s+remaining(d),0);
+  const onMe=act.filter(d=>d.direction==='onMe').reduce((s,d)=>s+remaining(d),0);
+  const toMe=act.filter(d=>d.direction==='toMe').reduce((s,d)=>s+remaining(d),0);
+  const shop=act.filter(isShopCat).reduce((s,d)=>s+remaining(d),0);
   const st=(el,v)=>{el.className='st-n'+(fmt(v).length>9?' sm':'');el.innerHTML=fmt(v)+'<small>ج.م</small>';};
   st($('stOnMe'),onMe);st($('stToMe'),toMe);st($('stShop'),shop);
   const none=state.debts.length===0;
@@ -1341,25 +1346,23 @@ function renderHome(){
       bs.textContent='تقدر تضيف دين جديد من زرار + أو تراجع كل الديون من صفحة الديون.';
     }
   }
-  const list=applyFilter(state.debts.slice().sort((a,b)=>{
+  const list=applyFilter(state.debts.filter(d=>!isSettled(d)).sort((a,b)=>{
     const pa=prioOf(b)-prioOf(a); if(pa)return pa;
     const da=a.dueDate?diffDays(a.dueDate):9e9, db=b.dueDate?diffDays(b.dueDate):9e9;
     return da-db;
   }));
   const host=$('homeCards');
-  if(filter==='com'){ host.innerHTML=''; }
-  else if(none){ host.innerHTML=''; }
+  const line=$('homeFilterLine');
+  if(line){
+    const lbl={all:'الديون المسجلة',toMe:'ليّ',onMe:'عليّا',vlate:'متأخرة جدًا',shop:'المحل',com:'الالتزامات'}[filter]||'الكل';
+    line.textContent=lbl+' · '+list.length+' دين · '+fmt(list.reduce((s,d)=>s+remaining(d),0))+' ج.م';
+  }
+  if(filter==='com'||none){ host.innerHTML=''; }
+  else if(!list.length){ host.innerHTML='<div class="hint" style="text-align:center;padding:10px 0">مفيش ديون في الفلتر ده.</div>'; }
   else{
-    const late=list.filter(isVeryLate);
-    const soon=list.filter(d=>!isVeryLate(d)&&status(d)==='soon');
-    const rest=list.filter(d=>!isVeryLate(d)&&status(d)!=='soon');
-    let html='';
-    if(late.length) html+=secBlock('vl','vlsec','الديون المتأخرة جدًا',late,'<span class="sec-s">متأخر — محتاج متابعة</span>');
-    if(soon.length) html+=secBlock('soon','soonsec','يقترب موعد سدادها',soon,'');
-    const shopRest=rest.filter(isShop), plainRest=rest.filter(d=>!isShop(d));
-    if(plainRest.length) html+=plainRest.map(cardHtml).join('');
-    if(shopRest.length) html+=secBlock('shop','shopsec','ديون المحل',shopRest,'');
-    host.innerHTML=html;
+    const rank=d=>{const s=status(d);return s==='late'?(isVeryLate(d)?0:1):(s==='soon'?2:3);};
+    const sorted=list.slice().sort((a,b)=>rank(a)-rank(b)||((a.dueDate?diffDays(a.dueDate):9e9)-(b.dueDate?diffDays(b.dueDate):9e9)));
+    host.innerHTML=secBlock('debts','','الديون المسجلة',sorted,'');
   }
   renderPills($('homePills'));
 }
@@ -1625,7 +1628,7 @@ function openDetail(id){
     '<div class="det-line" style="margin-top:calc(10*var(--u))"><span>سُجّل '+esc(reg)+'</span><span>السداد '+esc(dueTxt)+'</span></div>'+
     '<div class="det-line"><span>الأولوية</span><b>'+prioTxt+'</b></div>'+
     '<div class="det-line"><span>التذكير</span><b style="font-weight:500;color:var(--body-2)">'+esc(remLineOf(d))+'</b></div>'+
-    '<div class="card-chips" style="margin-top:calc(10*var(--u))"><span class="chip'+(isShop(d)?' shop':'')+'">'+ICO[c.icon]+esc(c.label)+'</span>'+
+    '<div class="card-chips" style="margin-top:calc(10*var(--u))"><span class="chip'+(isShopCat(d)?' shop':'')+'">'+ICO[c.icon]+esc(c.label)+'</span>'+
       (d.phone?'<span class="chip">'+esc(d.phone)+'</span>':'')+'</div>'+
     (d.notes?'<label class="lbl">ملاحظة</label><div class="note" style="text-align:right">'+esc(d.notes)+'</div>':'')+
     '<div class="det-acts">'+
