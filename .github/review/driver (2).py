@@ -14,8 +14,10 @@ import json, os, re, subprocess, sys, time, urllib.request
 import xml.etree.ElementTree as ET
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "out"
-WANT = (sys.argv[2] if len(sys.argv) > 2 else "all").lower()
-WANTED = set(WANT.split(","))
+WANT = (sys.argv[2] if len(sys.argv) > 2 else "all").lower().strip()
+if not WANT:
+    WANT = "all"                       # an empty input must mean everything, not nothing
+WANTED = set(x.strip() for x in WANT.split(",") if x.strip()) or {"all"}
 os.makedirs(OUT, exist_ok=True)
 LOG = []
 IME = "com.android.adbkeyboard/.AdbIME"
@@ -452,6 +454,7 @@ SECTIONS = [("home", sec_home), ("add", sec_add), ("detail", sec_detail_invoice)
 
 
 def main():
+    flush_log()                        # a log exists from the first second, whatever happens next
     log(sh("adb", "shell", "dumpsys", "package", PKG).stdout[:200])
     log("sections wanted: %s" % WANT)
     if not setup_ime():
@@ -480,6 +483,7 @@ def main():
     open(os.path.join(OUT, "crash.txt"), "w").write(cr.stdout or "")
     log("crash buffer lines: %d" % len((cr.stdout or "").splitlines()))
     log("DONE")
+    flush_log()
 
 
 main()
