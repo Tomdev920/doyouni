@@ -1073,7 +1073,13 @@ class ChatScreen(private val a: MainActivity) {
                 "أعدّل ${person.ifEmpty { "الدين" }}: " + bits.joinToString("، ")
             }
             "delete" -> "أمسح دين $person · ${Dm.fmt(amount)} ج.م"
-            "settle" -> "أسجّل $person كمسدد بالكامل · ${Dm.fmt(amount)} ج.م"
+            "settle" -> {
+                val rem = target?.let { Dm.remaining(it) } ?: 0.0
+                val part = if (act.optBoolean("partial", false)) act.optDouble("amount", 0.0) else 0.0
+                if (part > 0.004 && part < rem - 0.004)
+                    "أسجّل دفعة ${Dm.fmt(part)} ج.م من $person · المتبقي ${Dm.fmt(rem - part)} ج.م"
+                else "أسجّل $person كمسدد بالكامل · ${Dm.fmt(amount)} ج.م"
+            }
             "deleteMany" -> {
                 val rows = resolveWhere(act)
                 if (rows.isEmpty()) "مفيش ديون بالمواصفات دي."
@@ -1176,9 +1182,12 @@ class ChatScreen(private val a: MainActivity) {
                 "settle" -> {
                     val d = findDebt(act.optString("id")) ?: return false
                     val rem = Dm.remaining(d)
-                    if (rem > 0.004) {
+                    val part = if (act.optBoolean("partial", false)) act.optDouble("amount", 0.0) else 0.0
+                    val pay = if (part > 0.004 && part < rem - 0.004) part else rem
+                    if (pay > 0.004) {
                         val pays = d.optJSONArray("payments") ?: JSONArray().also { d.put("payments", it) }
-                        pays.put(JSONObject().put("id", Dm.uid()).put("amount", rem).put("date", Dm.todayStr()).put("note", "تسوية من الشبح"))
+                        pays.put(JSONObject().put("id", Dm.uid()).put("amount", pay).put("date", Dm.todayStr())
+                            .put("note", if (pay < rem - 0.004) "دفعة من الشبح" else "تسوية من الشبح"))
                     }
                 }
                 else -> return false
@@ -1324,6 +1333,88 @@ class ChatScreen(private val a: MainActivity) {
         return Pair(line, act)
     }
 
+    // ---------------- local delete / settle: the app decides the scope, the model is only a second route ----------------
+
+    /** Debts whose person matches the name the user said: exact first, then a unique contains either way. */
+    private fun matchDebts(name: String): List<JSONObject> {
+        val n = name.trim().trim('،', ',', '.')
+        if (n.length < 2) return emptyList()
+        val all = Dm.list(st().optJSONArray("debts"))
+        val exact = all.filter { it.optString("person").trim() == n }
+        if (exact.isNotEmpty()) return exact
+        return all.filter {
+            val p = it.optString("person").trim()
+            p.isNotEmpty() && (p.contains(n) || n.contains(p))
+        }
+    }
+
+    /** «المحل» / «محل كاوتش» / «الخباز» as a category id, longest label first so «محل كاوتش» wins over «المحل». */
+    private fun catFromText(s: String): String? {
+        for ((id, label) in Dm.CATS.sortedByDescending { it.second.length }) {
+            if (s.contains(label)) return id
+        }
+        return null
+    }
+
+    /**
+     * «امسح ديون المحل» / «امسح احمد البقال» / «امسحهم».
+     * The scope is resolved by the app against the real debts, and a request with no scope asks instead of deleting.
+     */
+    private fun localDelete(t: String): Pair<String, JSONObject>? {
+        val vague = Regex("""^\s*(?:يا\s*)?(?:الشبح|شبح)?\s*(?:امسح|إمسح|امسحي|احذف|شيل|مسح)\s*(?:هم|ها|ه|كلهم|كله|الكل|كل\s*حاجة|كل\s*حاجه|كل|ديوني|الديون|ديون)\s*\z""").containsMatchIn(t)
+        val verb = Regex("""^\s*(?:يا\s*)?(?:الشبح|شبح)?\s*(?:امسح|إمسح|امسحي|احذف|شيل|مسح|امسحلي)(?=\s|\z)""").containsMatchIn(t)
+        if (!vague && !verb) return null
+        if (vague) {
+            // a request with no scope gets an asking card, never a silent nothing
+            val q = "أمسح مين بالظبط؟ قولي الاسم أو النوع، مثلاً «امسح ديون المحل»."
+            return Pair(q, JSONObject().put("op", "ask").put("text", q))
+        }
+        if (Dm.list(st().optJSONArray("debts")).isEmpty()) return Pair("مفيش ديون مسجلة عندك أصلاً.", JSONObject())
+        val body = t.replace(Regex("""^\s*(?:يا\s*)?(?:الشبح|شبح)?\s*(?:امسح|إمسح|امسحي|احذف|شيل|مسح|امسحلي)\s*"""), "")
+        val cat = catFromText(body)
+        if (cat != null) {
+            val act = JSONObject().put("op", "deleteMany").put("where", JSONObject().put("cat", cat))
+            return Pair(actionLine(act), act)
+        }
+        val name = body.replace(Regex("""^(?:كل\s+)?(?:دين|ديون|الديون)\s+(?:ال)?"""), "")
+            .replace(Regex("""\s+من\s+عندي.*\z"""), "")
+            .trim().trim('،', ',', '.', '!', '?', '؟')
+        val hits = matchDebts(name)
+        if (hits.size == 1) {
+            val d = hits[0]
+            val act = JSONObject().put("op", "delete").put("id", d.optString("id"))
+                .put("person", d.optString("person")).put("amount", Dm.remaining(d))
+            return Pair(actionLine(act), act)
+        }
+        if (hits.size > 1) return Pair("عندك ${hits.size} ديون بالاسم ده. افتح شاشة الديون وحدد أنهي واحد.", JSONObject())
+        return Pair("مفيش دين بالاسم ده. قولي اسم صاحبه أو النوع، مثلاً «امسح ديون المحل».", JSONObject())
+    }
+
+    /** «علي زكريا دفع 500» / «محمد سدد 200»: a payment the app records itself, full or partial. */
+    private fun localSettle(t: String): Pair<String, JSONObject>? {
+        val m = Regex("""^\s*(?:يا\s*)?(?:الشبح|شبح)?\s*(.+?)\s*(?:دفع|دفعت|سدّد|سدد|سددت|حوّل|حول)\s*(\d+(?:[.,]\d+)?)""").find(t)
+            ?: return null
+        val name = m.groupValues[1].trim().trim('،', ',')
+        if (name.length < 2) return null
+        val amt = m.groupValues[2].replace(',', '.').toDoubleOrNull() ?: return null
+        if (amt <= 0) return null
+        val hits = matchDebts(name)
+        if (hits.size != 1) {
+            val line = if (hits.isEmpty()) "مفيش دين باسم $name عندك."
+            else "عندك ${hits.size} ديون بالاسم ده. افتح شاشة الديون وحدد أنهي واحد."
+            return Pair(line, JSONObject())
+        }
+        val d = hits[0]
+        val rem = Dm.remaining(d)
+        if (rem <= 0.004) return Pair("دين ${d.optString("person")} مسدد بالكامل أصلاً.", JSONObject())
+        val act = JSONObject().put("op", "settle").put("id", d.optString("id")).put("person", d.optString("person"))
+        if (amt < rem - 0.004) {
+            act.put("amount", amt).put("partial", true)
+            return Pair("أسجّل دفعة ${Dm.fmt(amt)} ج.م من ${d.optString("person")} · المتبقي ${Dm.fmt(rem - amt)} ج.م", act)
+        }
+        return Pair(actionLine(act), act)
+    }
+
     private fun send(text: String) {
         val t = text.trim(); if (t.isEmpty() || busy) return
         chat.put(JSONObject().put("role", "me").put("text", t).put("ts", System.currentTimeMillis()))
@@ -1371,6 +1462,18 @@ class ChatScreen(private val a: MainActivity) {
 
         // «سجل دين …» — the app records it, so a phrase like «مستحق النهاردة» can never end in silence
         localAdd(t)?.let { (line, act) ->
+            if (act.has("op")) pushBot(line, null, null, happy = false, action = act)
+            else pushBot(line, null, null, happy = false, soft = true)
+            return
+        }
+
+        // «امسح …» and «<name> دفع …»: the app resolves the scope and builds the card, so these never wait on the model
+        localDelete(t)?.let { (line, act) ->
+            if (act.has("op")) pushBot(line, null, null, happy = false, action = act)
+            else pushBot(line, null, null, happy = false, soft = true)
+            return
+        }
+        localSettle(t)?.let { (line, act) ->
             if (act.has("op")) pushBot(line, null, null, happy = false, action = act)
             else pushBot(line, null, null, happy = false, soft = true)
             return
