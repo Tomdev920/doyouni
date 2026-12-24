@@ -433,21 +433,25 @@ def sec_offline():
     sh("adb", "shell", "am", "broadcast", "-a", "android.intent.action.AIRPLANE_MODE", "--ez", "state", "true")
     sh("adb", "shell", "svc", "wifi", "disable")
     sh("adb", "shell", "svc", "data", "disable")
-    time.sleep(3)
+    time.sleep(4)
     p = sh("adb", "shell", "ping", "-c", "1", "-W", "3", "8.8.8.8")
     log("offline ping: rc=%s out=%s" % (p.returncode, (p.stdout or "").strip()[:120]))
     reset("home")
     shot("40-offline-home")
     log("offline home: " + " ~ ".join(texts(25)))
+    reset("list")
+    shot("40b-offline-list")
+    log("offline list: " + " ~ ".join(texts(20)))
     reset("chat")
-    chat_send("سجل دين 100 على سامي", "41-offline-chat", wait=18)
+    chat_send("سجل دين 100 على سامي", "41-offline-chat", wait=25)
+    err = count_text("مش قادر أوصل للرد")
+    log("offline chat: error bubble present=%s | %s" % (bool(err), " ~ ".join(texts(30))))
     chat_logcat("offline")
-    # back online
     sh("adb", "shell", "settings", "put", "global", "airplane_mode_on", "0")
     sh("adb", "shell", "am", "broadcast", "-a", "android.intent.action.AIRPLANE_MODE", "--ez", "state", "false")
     sh("adb", "shell", "svc", "wifi", "enable")
     sh("adb", "shell", "svc", "data", "enable")
-    time.sleep(6)
+    time.sleep(8)
     p = sh("adb", "shell", "ping", "-c", "1", "-W", "3", "8.8.8.8")
     log("back online ping: rc=%s out=%s" % (p.returncode, (p.stdout or "").strip()[:120]))
 
@@ -483,10 +487,18 @@ def sec_chat():
 def sec_layout():
     reset("chat")
     if tap_edit(0, "composer"):
-        type_ar("لو دفعت ألف جنيه الشهر ده والباقي أقسمه على شهرين ينفع ولا لأ، ولو ينفع اعملي خطة")
-        shot("31-layout-keyboard")
+        longmsg = "لو دفعت ألف جنيه الشهر ده والباقي أقسمه على شهرين ينفع ولا لأ، ولو ينفع اعملي خطة"
+        if adb_ime():
+            type_ar(longmsg)
+        else:
+            sh("adb", "shell", "input", "text", "if i pay 1000 this month can you split the rest over two months")
+            time.sleep(1.0)
+        log("layout typed=%s ime=%s" % (composer_empty(), current_ime()[-30:]))
+        shot("31-layout-keyboard")          # keyboard still up, long text in the composer
         log("keyboard layout: " + " ~ ".join(texts(20)))
-    key(4, 1.0)
+    else:
+        log("MISS composer for the layout still")
+    key(4, 1.2)
     swipe_up(2)
     shot("32-layout-scrolled")
     log("scrolled: " + " ~ ".join(texts(25)))
