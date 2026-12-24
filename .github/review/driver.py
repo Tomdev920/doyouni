@@ -187,8 +187,18 @@ def setup_ime():
     r = sh("adb", "install", "-r", apk)
     sh("adb", "shell", "ime", "enable", IME)
     sh("adb", "shell", "ime", "set", IME)
-    log("ime setup: %s | %s" % (r.returncode, (r.stdout or "").strip()[:80]))
+    time.sleep(1.5)
+    log("ime setup: %s | %s | current=%s" % (r.returncode, (r.stdout or "").strip()[:60], current_ime()))
     return True
+
+
+def current_ime():
+    return (sh("adb", "shell", "settings", "get", "secure", "default_input_method").stdout or "").strip()
+
+
+def adb_ime():
+    """ADBKeyboard takes Arabic as base64. Anything else gets ASCII through `input text`."""
+    return IME in current_ime()
 
 
 # ---------------- chat ----------------
@@ -257,17 +267,37 @@ def near_composer_nodes():
     return "composer%s | " % (comp,) + " ; ".join(out[:12])
 
 
+ASCII = {
+    "سجل دين 500 على محمد بكرة": "add debt 500 for mohamed tomorrow",
+    "امسح ديون المحل": "delete the shop debts",
+    "امسحهم": "delete them",
+    "علي زكريا دفع 500": "ali zakaria paid 500",
+}
+
+
 def chat_send(msg, tag, wait=15, shot_after=True):
     before_card = count_text("تأكيد")
     before_ask = count_text("تمام")
     probe = msg[:10]
     if not tap_edit(0, "composer"):
         return False
-    type_ar(msg)
-    in_field = bubble_count(probe)
+    typed_with = "b64"
+    if adb_ime():
+        type_ar(msg)
+    else:
+        typed_with = "ascii"
+        sh("adb", "shell", "input", "text", ASCII.get(msg, msg).replace(" ", "%s"))
+        time.sleep(1.0)
+    in_field = bubble_count(probe) if typed_with == "b64" else (0 if composer_empty() else 1)
     if in_field == 0:
-        # the broadcast did not reach the field: tap it again and retry once
-        tap_edit(0, "composer"); type_ar(msg); in_field = bubble_count(probe)
+        tap_edit(0, "composer")
+        if adb_ime():
+            type_ar(msg)
+        else:
+            sh("adb", "shell", "input", "text", ASCII.get(msg, msg).replace(" ", "%s"))
+            time.sleep(1.0)
+        in_field = bubble_count(probe) if typed_with == "b64" else (0 if composer_empty() else 1)
+    log("  typed_with=%s ime=%s" % (typed_with, current_ime()[-30:]))
     p = send_button()
     if p:
         tap_xy(p[0], p[1], 1.2, "send")
