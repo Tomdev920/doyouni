@@ -138,5 +138,7 @@ jobs:
           [ -f out/driver.log ] || echo "driver did not finish" > out/driver.log
           ls -la out || true
           gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --title "review stills ${{ github.run_number }}" --notes "emulator 720x1600, apk ${{ inputs.tag }}" || true
+          # uploads.github.com rejects a 0-byte file (Bad Content-Length) and gh aborts the batch
+          find out -type f -size 0 -delete
           gh release upload "$TAG" out/* --clobber || true
           gh release view "$TAG" --json assets -q '.assets[] | .name + " " + (.size|tostring)' || true
