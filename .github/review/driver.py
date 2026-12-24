@@ -14,7 +14,10 @@ import json, os, re, subprocess, sys, time, urllib.request
 import xml.etree.ElementTree as ET
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "out"
-WANT = (sys.argv[2] if len(sys.argv) > 2 else "all").lower()
+WANT = (sys.argv[2] if len(sys.argv) > 2 else "all").lower().strip()
+if not WANT:
+    WANT = "all"                       # an empty input must mean everything, not nothing
+WANTED = set(x.strip() for x in WANT.split(",") if x.strip()) or {"all"}
 os.makedirs(OUT, exist_ok=True)
 LOG = []
 IME = "com.android.adbkeyboard/.AdbIME"
@@ -22,7 +25,11 @@ PKG = "app.doyouni"
 
 
 def sh(*a):
-    return subprocess.run(a, capture_output=True, text=True)
+    try:
+        return subprocess.run(a, capture_output=True, text=True, timeout=45)
+    except Exception as e:
+        r = subprocess.CompletedProcess(a, 1, "", "timeout/%r" % e)
+        return r
 
 
 def log(m):
@@ -200,7 +207,7 @@ def send_button(xml=None):
             continue
         bx1, by1, bx2, by2 = b
         if abs((by1 + by2) // 2 - cy) < 70 and (bx1 + bx2) // 2 < x1 and (bx2 - bx1) < 220:
-            return ((bx1 + bx2) // 2, cy)
+            return ((bx1 + bx2) // 2, (by1 + by2) // 2)
     return (x1 - 45, cy)
 
 
@@ -211,29 +218,64 @@ def composer_empty(xml=None):
     return None
 
 
+def bubble_count(snippet):
+    """How many nodes carry this text: 0 = never left the composer, 1 = it is sitting in the field."""
+    return count_text(snippet)
+
+
+def near_composer_nodes():
+    ns = nodes(dump())
+    comp = None
+    for n in ns:
+        if (n.get("class") or "").endswith("EditText"):
+            comp = bounds(n); break
+    if not comp:
+        return "no composer"
+    x1, y1, x2, y2 = comp
+    out = []
+    for n in ns:
+        b = bounds(n)
+        if not b:
+            continue
+        if abs((b[1] + b[3]) // 2 - (y1 + y2) // 2) < 120:
+            out.append("%s%s click=%s text=%r" % ((n.get("class") or "").split(".")[-1], b,
+                                                 n.get("clickable"), (n.get("text") or "")[:12]))
+    return "composer%s | " % (comp,) + " ; ".join(out[:12])
+
+
 def chat_send(msg, tag, wait=15, shot_after=True):
     before_card = count_text("تأكيد")
     before_ask = count_text("تمام")
+    probe = msg[:10]
     if not tap_edit(0, "composer"):
         return False
     type_ar(msg)
-    typed = composer_empty()
+    in_field = bubble_count(probe)
+    if in_field == 0:
+        # the broadcast did not reach the field: tap it again and retry once
+        tap_edit(0, "composer"); type_ar(msg); in_field = bubble_count(probe)
     p = send_button()
     if p:
         tap_xy(p[0], p[1], 1.2, "send")
+    time.sleep(1.5)
+    # the field not emptying means onSendButton() read an empty composer and went to the mic:
+    # drive the IME's own SEND action instead (ADBKeyboard broadcasts the editor action)
     if composer_empty() is False:
-        log("  composer still holds text after tapping send; trying Enter")
-        key(66, 1.0)
-        if composer_empty() is False:
-            log("  STUCK: message never left the composer")
+        sh("adb", "shell", "am", "broadcast", "-a", "ADB_EDITOR_CODE", "--ei", "code", "4")
+        time.sleep(1.5)
+        log("  after ADB_EDITOR_CODE: composer_empty=%s" % composer_empty())
     time.sleep(wait)
     after_card = count_text("تأكيد")
     after_ask = count_text("تمام")
+    left = bubble_count(probe)
+    sent = "YES" if (composer_empty() is not False and left >= 1) else "NO"
     if shot_after:
         shot(tag)
-    log("CHAT %r -> typed=%s card %s (confirm %d->%d, ask %d->%d)"
-        % (msg, typed, "YES" if (after_card > before_card or after_ask > before_ask) else "NO",
+    log("CHAT %r -> in_field=%d left=%d sent=%s card %s (confirm %d->%d, ask %d->%d)"
+        % (msg, in_field, left, sent, "YES" if (after_card > before_card or after_ask > before_ask) else "NO",
            before_card, after_card, before_ask, after_ask))
+    if sent == "NO":
+        log("  STUCK DIAG: " + near_composer_nodes())
     log("  screen: " + " ~ ".join(texts(40)))
     return True
 
@@ -412,12 +454,13 @@ SECTIONS = [("home", sec_home), ("add", sec_add), ("detail", sec_detail_invoice)
 
 
 def main():
+    flush_log()                        # a log exists from the first second, whatever happens next
     log(sh("adb", "shell", "dumpsys", "package", PKG).stdout[:200])
     log("sections wanted: %s" % WANT)
     if not setup_ime():
         log("no IME: chat typing will fail")
     for name, fn in SECTIONS:
-        if WANT not in ("all", name):
+        if "all" not in WANTED and name not in WANTED:
             continue
         log("=== SECTION %s ===" % name)
         try:
@@ -440,6 +483,7 @@ def main():
     open(os.path.join(OUT, "crash.txt"), "w").write(cr.stdout or "")
     log("crash buffer lines: %d" % len((cr.stdout or "").splitlines()))
     log("DONE")
+    flush_log()
 
 
 main()
