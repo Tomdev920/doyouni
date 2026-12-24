@@ -126,9 +126,15 @@ def tap_edit(i=0, label="edit", wait=1.0):
     log("tap %s EditText #%d at %s" % (label, i, b)); time.sleep(wait); return True
 
 
+HINT = "اكتب رسالتك"
+
+
 def type_ar(s):
-    sh("adb", "shell", "am", "broadcast", "-a", "ADB_INPUT_TEXT", "--es", "msg", s)
-    time.sleep(0.7)
+    """Unicode through ADBKeyboard as base64: the plain --es form loses Arabic in the device shell."""
+    import base64
+    b = base64.b64encode(s.encode("utf-8")).decode("ascii")
+    sh("adb", "shell", "am", "broadcast", "-a", "ADB_INPUT_B64", "--es", "msg", b)
+    time.sleep(1.0)
 
 
 def key(code, wait=1.0):
@@ -211,11 +217,19 @@ def send_button(xml=None):
     return (x1 - 45, cy)
 
 
-def composer_empty(xml=None):
+def composer_text(xml=None):
     for n in nodes(dump() if xml is None else xml):
         if (n.get("class") or "").endswith("EditText"):
-            return not (n.get("text") or "").strip()
+            return (n.get("text") or "").strip()
     return None
+
+
+def composer_empty(xml=None):
+    """Empty means empty: the hint is drawn as the field's text on this app, so it must not count."""
+    t = composer_text(xml)
+    if t is None:
+        return None
+    return t == "" or t.startswith(HINT)
 
 
 def bubble_count(snippet):
