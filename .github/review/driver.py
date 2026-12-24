@@ -504,9 +504,28 @@ def sec_layout():
     log("scrolled: " + " ~ ".join(texts(25)))
 
 
+def sec_bulkdel():
+    """The one path that destroys data: the card lists the rows, confirming must remove exactly those."""
+    reset("chat")
+    chat_send("امسح ديون المحل", "50-bulk-card", wait=6)
+    log("bulk card: " + " ~ ".join(texts(45)))
+    if tap("تأكيد", wait=3.0):
+        shot("51-after-bulk-confirm")
+        log("after bulk confirm: " + " ~ ".join(texts(35)))
+    else:
+        log("MISS تأكيد on the bulk card")
+    reset("home")
+    shot("52-home-after-bulk")
+    log("home after bulk delete: " + " ~ ".join(texts(30)))
+    reset("list")
+    shot("53-list-after-bulk")
+    log("list after bulk delete: " + " ~ ".join(texts(30)))
+
+
 SECTIONS = [("home", sec_home), ("add", sec_add), ("detail", sec_detail_invoice),
             ("edit", sec_edit_delete), ("reminders", sec_reminders),
-            ("chat", sec_chat), ("layout", sec_layout), ("offline", sec_offline)]
+            ("chat", sec_chat), ("layout", sec_layout), ("offline", sec_offline),
+            ("bulkdel", sec_bulkdel)]
 
 
 def main():
